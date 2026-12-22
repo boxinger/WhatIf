@@ -1,0 +1,55 @@
+using System;
+using System.IO;
+using System.Linq;
+using NodeRewind;
+using static Checks;
+
+static class ModeChecks
+{
+    internal static void Run(string folder, Snapshot snap)
+    {
+        var root = Path.Combine(folder,"modes");
+        var host = Archive.Root(root,false,42,1);
+        var solo = Archive.Root(root,true,42,1);
+        var profile = Archive.Root(root,true,42,2);
+        var account = Archive.Root(root,true,43,1);
+        Check(host == Path.Combine(root,"42","1"),"v0.1 hosted archives keep their location");
+        void Fail(Exception e) => throw e;
+        Archive New(string path, byte value) => new(path,snap.Identity,true,Fail,(snap,new[]{value}));
+        Archive Continue(string path) => new(path,snap.Identity,false,Fail);
+        byte Head(string path)
+        {
+            var a = Continue(path);
+            return a.Read(a.Branch(Fail).First())[0];
+        }
+
+        var multiplayer = New(host,1);
+        var single = New(solo,2);
+        New(profile,3);
+        New(account,4);
+        Check(Head(host)==1 && Head(solo)==2 && Head(profile)==3 && Head(account)==4,
+            "same identity isolated across solo, multiplayer, accounts and profiles");
+        var first = single.Branch(Fail).Single();
+        for (byte i=5; i<=7; i++)
+        {
+            single.Append(snap with {Floor=4},new[]{i});
+            single.Select(first);
+            single = Continue(solo);
+            Check(single.Index.Head==first.Id && single.Branch(Fail).Count==1 && Head(host)==1,
+                "solo rewind and continuation preserve target branch and hosted history "+(i-4));
+        }
+        var soloRecovery = single.Backup(new byte[]{33});
+        var hostRecovery = multiplayer.Backup(new byte[]{44});
+        try { _ = new Archive(solo,"new",true,Fail,(snap,Array.Empty<byte>())); }
+        catch (InvalidDataException) { }
+        Check(Head(solo)==2 && Head(host)==1 && File.Exists(soloRecovery) && File.Exists(hostRecovery),
+            "invalid first solo snapshot cannot prune either archive");
+        var next = New(solo,8);
+        Check(!File.Exists(soloRecovery) && File.Exists(hostRecovery) && Head(host)==1 &&
+            Head(solo)==8 && Head(profile)==3 && Head(account)==4, "new solo run prunes only its own previous run");
+        var nextRecovery = next.Backup(new byte[]{55});
+        New(host,9);
+        Check(!File.Exists(hostRecovery) && File.Exists(nextRecovery) && Head(solo)==8 &&
+            Head(host)==9, "new hosted run cannot prune solo history");
+    }
+}

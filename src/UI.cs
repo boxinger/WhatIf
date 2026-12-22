@@ -1,0 +1,322 @@
+using Godot;
+using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
+using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.addons.mega_text;
+
+namespace NodeRewind;
+
+internal static class UI
+{
+    internal static string T(string en, string zh) =>
+        LocManager.Instance?.Language is "zhs" or "zht" or "zh" or "zh_CN" ? zh : en;
+    private static readonly Color Gold = new("f3cd82"), Mint = new("7ce1bc"), Ink = new("13222d");
+    private static CanvasLayer? layer;
+    private static Control? inputBlock;
+    private static Label? status;
+    private static Action? escape;
+    private static Font? face;
+    private static bool selecting;
+    internal static bool Busy => GodotObject.IsInstanceValid(layer);
+
+    [HarmonyPatch(typeof(NPauseMenu), "_Ready")]
+    private static class Pause
+    {
+        static void Postfix(NPauseMenu __instance)
+        {
+            try
+            {
+                if (!Saves.CanManage) return;
+                var panel = __instance.GetNode<Control>("%ButtonContainer");
+                if (panel.HasNode("NodeRewind")) return;
+                var resume = panel.GetNode<NPauseMenuButton>("Resume");
+                // No signal connections are copied from Resume.
+                var duplicate = resume.Duplicate((int)Node.DuplicateFlags.Scripts);
+                if (duplicate is not NPauseMenuButton button)
+                {
+                    duplicate?.QueueFree();
+                    var fallback = Btn(panel,T("Rewind to Node","节点回溯"),OpenMap);
+                    fallback.Name = "NodeRewind";
+                    panel.MoveChild(fallback,resume.GetIndex()+1);
+                    return;
+                }
+                button.Name = "NodeRewind";
+                panel.AddChild(button);
+                panel.MoveChild(button,resume.GetIndex()+1);
+                var label = button.GetNode<MegaLabel>("Label");
+                label.SetTextAutoSize(T("Rewind to Node","节点回溯"));
+                face = label.GetThemeFont("font");
+                if (panel is not Container)
+                    button.Position = new Vector2(resume.Position.X, panel.GetChildren().OfType<Control>()
+                        .Where(v=>v!=button && v.Visible).Max(v=>v.Position.Y+v.Size.Y)+6);
+                button.Show();
+                button.Enable();
+                button.Released += _ => Safe(OpenMap);
+                __instance.TreeExiting += () => { if (selecting && Session.Active == null) Close(); };
+            }
+            catch (Exception e) { Entry.Error(e); }
+        }
+    }
+
+    // Never route history clicks to the game's travel/voting handler.
+    [HarmonyPatch(typeof(NMapScreen), nameof(NMapScreen.OnMapPointSelectedLocally))]
+    private static class MapGuard { static bool Prefix() => !Busy; }
+
+    // The hand reads controller actions directly, outside the native hotkey manager.
+    [HarmonyPatch(typeof(NPlayerHand), "_UnhandledInput")]
+    private static class HandGuard { static bool Prefix() => !Busy; }
+
+    [HarmonyPatch(typeof(NGame), "_Input")]
+    private static class Input
+    {
+        static bool Prefix(NGame __instance, InputEvent __0)
+        {
+            if (!Busy) return true;
+            if (__0 is InputEventKey { Pressed:true, Echo:false, Keycode:Key.Escape })
+            {
+                __instance.GetViewport().SetInputAsHandled();
+                escape?.Invoke();
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static void Safe(Action callback)
+    {
+        try { callback(); }
+        catch (Exception ex) { Entry.Error(ex); Notice(T("Could not open checkpoint.","无法打开检查点。")); }
+    }
+
+    internal static void Close()
+    {
+        if (GodotObject.IsInstanceValid(inputBlock))
+            NHotkeyManager.Instance?.RemoveBlockingScreen(inputBlock!);
+        inputBlock = null;
+        if (Busy)
+        {
+            layer!.Hide();
+            layer.QueueFree();
+        }
+        layer = null;
+        status = null;
+        escape = null;
+        selecting = false;
+    }
+
+    private static TNode Add<TNode>(Node parent,TNode child) where TNode:Node
+    {
+        parent.AddChild(child);
+        return child;
+    }
+
+    private static StyleBoxFlat Box(Color bg, Color edge, int pad=10)
+    {
+        var style = new StyleBoxFlat { BgColor=bg,BorderColor=edge };
+        style.SetBorderWidthAll(2);
+        style.SetCornerRadiusAll(9);
+        style.SetContentMarginAll(pad);
+        return style;
+    }
+
+    private static VBoxContainer Window(string title,bool wide=false)
+    {
+        Close();
+        var tree = (SceneTree)Engine.GetMainLoop();
+        layer = Add(tree.Root,new CanvasLayer { Layer=110, ProcessMode=Node.ProcessModeEnum.Always });
+        var dim = Add(layer,new ColorRect {Color=new Color(0.015f,0.028f,0.05f,0.84f),MouseFilter=Control.MouseFilterEnum.Stop});
+        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        dim.GetViewport().GuiReleaseFocus();
+        inputBlock = dim;
+        NHotkeyManager.Instance?.AddBlockingScreen(dim);
+        var center = Add(dim,new CenterContainer());
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var panel = Add(center,new PanelContainer());
+        panel.AddThemeStyleboxOverride("panel",Box(Ink,new Color("b89660"),22));
+        var box = Add(panel,new VBoxContainer { CustomMinimumSize=new Vector2(wide?920:530,0) });
+        box.AddThemeConstantOverride("separation",14);
+        LabelOf(box,title,28,Gold);
+        Add(box,new HSeparator());
+        return box;
+    }
+
+    private static Label LabelOf(Node parent,string text,int size=19,Color? color=null)
+    {
+        var label = Add(parent,new Label {Text=text,HorizontalAlignment=HorizontalAlignment.Center});
+        if (face!=null) label.AddThemeFontOverride("font",face);
+        label.AddThemeFontSizeOverride("font_size",size);
+        label.AddThemeColorOverride("font_color",color??new Color("f3eee0"));
+        return label;
+    }
+
+    private static Button Btn(Node parent,string text,Action action,bool primary=false)
+    {
+        var b = Add(parent,new Button {Text=text,CustomMinimumSize=new Vector2(0,44),
+            SizeFlagsHorizontal=Control.SizeFlags.ExpandFill});
+        if (face!=null) b.AddThemeFontOverride("font",face);
+        b.AddThemeFontSizeOverride("font_size",18);
+        b.AddThemeStyleboxOverride("normal",Box(new Color(primary?"235446":"243947"),primary?Mint:new Color("63808a"),7));
+        b.AddThemeStyleboxOverride("hover",Box(new Color("395967"),Gold,7));
+        b.AddThemeStyleboxOverride("pressed",Box(new Color("1b3239"),Mint,7));
+        b.Pressed += () => { if (b.IsInsideTree() && b.IsVisibleInTree()) Safe(action); };
+        return b;
+    }
+
+    private static string Room(string name) => name switch
+    {
+        "Monster"=>T("Combat","战斗"), "Elite"=>T("Elite","精英"), "Boss"=>T("Boss","首领"),
+        "Event"=>T("Event","事件"), "Shop"=>T("Shop","商店"), "RestSite"=>T("Rest","休息处"),
+        "Treasure"=>T("Treasure","宝箱"), "Ancient"=>T("Ancient","先古之民"), _=>T("Unknown","未知")
+    };
+    private static string Phase(Snapshot s) => s.Phase=="Entry" ? T("Entry","进入节点") : T("After room","完成阶段");
+    internal static string Describe(Snapshot s)
+    {
+        var r = RunManager.Instance;
+        var time = TimeSpan.FromSeconds(Math.Max(0,r.RunTime-s.Seconds));
+        return T($"Act {s.Act+1}  •  Floor {s.Floor}",$"第 {s.Act+1} 章  ·  第 {s.Floor} 层") +
+            $"\n{Room(s.Room)}  ·  {Phase(s)}\n" + T($"Rewind ~{(int)time.TotalMinutes}m {time.Seconds}s",
+            $"约回撤 {(int)time.TotalMinutes} 分 {time.Seconds} 秒");
+    }
+
+    internal static void Notice(string text)
+    {
+        var box = Window("NodeRewind");
+        LabelOf(box,text);
+        escape = Close;
+        Btn(box,T("Close","关闭"), Close).GrabFocus();
+    }
+    internal static void Readying(Action? cancel)
+    {
+        var box = Window(T("Preparing rewind","准备回溯"));
+        LabelOf(box, T("Waiting for actions and saves to finish…","正在等待动作结算和存档写入结束……"));
+        if (!Saves.Solo) LabelOf(box,T("All players must be ready.","需等待所有玩家就绪。"));
+        if (cancel != null)
+        {
+            escape = cancel;
+            Btn(box,T("Cancel","取消"),cancel).GrabFocus();
+        }
+    }
+
+    internal static void Wait() => LabelOf(Window(T("Rewinding","正在回溯")),
+        Saves.Solo ? T("Restoring checkpoint…","正在恢复检查点……") :
+        T("Waiting for all players…","等待所有玩家就绪……"),20,Mint);
+
+    internal static void Vote(ulong host,string text,bool isHost,bool accepted,Action yes,Action cancel)
+    {
+        var box = Window(T("Rewind to Node","节点回溯"));
+        LabelOf(box,T($"Host  {host}",$"房主  {host}"),16,Gold);
+        LabelOf(box,text,22);
+        LabelOf(box,T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),17,Gold);
+        status = LabelOf(box,accepted ? T("Waiting for players…","等待其他玩家……") : "",18,Mint);
+        var row = Add(box,new HBoxContainer());
+        escape = cancel;
+        Btn(row,isHost ? T("Cancel","取消申请") : T("Decline","拒绝"),cancel).GrabFocus();
+        if (!accepted) Btn(row,T("Accept","同意"),yes,true);
+    }
+
+    internal static void Progress(int yes,int total,int seconds)
+    {
+        if (GodotObject.IsInstanceValid(status))
+            status!.Text=T($"{yes} / {total} agreed     {seconds}s",$"{yes} / {total} 已同意     {seconds} 秒");
+    }
+
+    private static void OpenMap()
+    {
+        if (Busy || Session.Active != null) return;
+        if (Saves.Current == null)
+        {
+            Notice(T("No checkpoint recorded for this run yet.","本局尚未记录检查点。"));
+            return;
+        }
+        if (!Session.CanRequestRewind())
+        {
+            Notice(T("Cannot rewind now. Try again after the transition or selection.",
+                "暂时无法回溯，请在场景切换或目标选择结束后重试。"));
+            return;
+        }
+        var state = RunManager.Instance.DebugOnlyGetState()!;
+        var points = Saves.Current.Branch(Entry.Error).Where(p=>p.Meta.Act==state.CurrentActIndex)
+            .Where(p=>state.VisitedMapCoords.Any(c=>c.row==p.Meta.Row && c.col==p.Meta.Col)).ToList();
+        var box = Window(T("Rewind to Node","节点回溯"),true);
+        selecting = true;
+        escape = Close;
+        var body = Add(box,new HBoxContainer());
+        body.AddThemeConstantOverride("separation",20);
+        var scroll = Add(body,new ScrollContainer {CustomMinimumSize=new Vector2(590,440),
+            HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled});
+        var plot = Add(scroll,new Control {MouseFilter=Control.MouseFilterEnum.Ignore});
+        var sidebar = Add(body,new VBoxContainer {CustomMinimumSize=new Vector2(296,0)});
+        sidebar.AddThemeConstantOverride("separation",14);
+        LabelOf(sidebar,T($"ACT {state.CurrentActIndex+1}",$"第 {state.CurrentActIndex+1} 章"),20,Gold);
+        LabelOf(sidebar,T("Green • saved   /   Gray • unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
+        var detail = LabelOf(sidebar,points.Count==0 ? T("No checkpoints","暂无检查点") :
+            T("Select a saved node","请选择已保存的节点"),19);
+        var history = Add(sidebar,new OptionButton {CustomMinimumSize=new Vector2(0,42),Disabled=true});
+        LabelOf(sidebar,T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),16,Gold);
+        Checkpoint? selection = null;
+        Button? selectedButton = null;
+        var confirm = Btn(sidebar,Saves.Solo ? T("Rewind here","确认回溯") : T("Request rewind","确认并发起投票"),() =>
+        {
+            if (selection == null) return;
+            Close();
+            Session.Request(selection);
+        },true);
+        confirm.Disabled = true;
+        var cancel = Btn(sidebar,T("Back","返回"),Close);
+        cancel.GrabFocus();
+        List<Checkpoint> group = new();
+        void Choose(int index)
+        {
+            selection = group[index];
+            detail.Text = Describe(selection.Meta);
+            confirm.Disabled = false;
+        }
+        history.ItemSelected += i=>Choose((int)i);
+        // A separate read-only projection of native coordinates and edge lists.
+        var nodes = state.Map.GetAllMapPoints().Append(state.Map.StartingMapPoint).Append(state.Map.BossMapPoint)
+            .Append(state.Map.SecondBossMapPoint).OfType<MapPoint>().DistinctBy(p=>p.coord).ToList();
+        int minCol=nodes.Min(p=>p.coord.col), maxCol=nodes.Max(p=>p.coord.col);
+        int minRow=nodes.Min(p=>p.coord.row), maxRow=nodes.Max(p=>p.coord.row);
+        Vector2 Pos(MapCoord c) => new(42+(c.col-minCol)*482f/Math.Max(1,maxCol-minCol),32+(maxRow-c.row)*66);
+        plot.CustomMinimumSize = new Vector2(564,(maxRow-minRow)*66+68);
+        foreach (var node in nodes)
+        foreach (var child in node.Children)
+        {
+            var visited = state.VisitedMapCoords;
+            bool used = visited.Zip(visited.Skip(1)).Any(pair=>pair.First==node.coord && pair.Second==child.coord);
+            Add(plot,new Line2D {Points=new[]{Pos(node.coord),Pos(child.coord)},Width=used?4:2,
+                DefaultColor=used?new Color("76ae99"):new Color("364c56")});
+        }
+        foreach (var node in nodes)
+        {
+            var c = node.coord;
+            var local = points.Where(p=>p.Meta.Row==c.row && p.Meta.Col==c.col).ToList();
+            var current = state.CurrentMapCoord==c;
+            var label = local.Count>0 ? local[0].Meta.Floor.ToString() : "·";
+            var b = Add(plot,new Button {Text=current?"["+label+"]":label,Disabled=local.Count==0,
+                Position=Pos(c)-new Vector2(27,21),Size=new Vector2(54,42),TooltipText=Room(node.PointType.ToString())});
+            b.AddThemeStyleboxOverride("normal",Box(new Color("205143"), current?Gold:Mint,4));
+            b.AddThemeStyleboxOverride("disabled",Box(new Color("24333f"),new Color("435460"),4));
+            b.AddThemeStyleboxOverride("hover",Box(new Color("366450"),Gold,4));
+            b.Pressed += () =>
+            {
+                selectedButton?.RemoveThemeColorOverride("font_color");
+                selectedButton=b;
+                b.AddThemeColorOverride("font_color",Gold);
+                group = local;
+                history.Clear();
+                foreach (var cp in local)
+                    history.AddItem($"{Phase(cp.Meta)}  {TimeSpan.FromSeconds(cp.Meta.Seconds):hh\\:mm\\:ss}");
+                history.Disabled = local.Count < 2;
+                int initial = Math.Max(0,local.FindIndex(p=>p.Meta.Phase=="Entry"));
+                history.Select(initial);
+                Choose(initial);
+            };
+        }
+        if (state.CurrentMapCoord is MapCoord here)
+            Callable.From(()=> { if (GodotObject.IsInstanceValid(scroll)) scroll.ScrollVertical=(int)Pos(here).Y-165; }).CallDeferred();
+    }
+}

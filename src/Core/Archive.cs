@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace NodeRewind;
+
+internal record Snapshot(string Identity, int Schema, string Version, int Act, int Floor,
+    int Col, int Row, string Room, string Phase, long Seconds, long SavedAt);
+
+internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest);
+internal record RunIndex(Guid Run, string Identity, Guid? Head);
+
+// Only paths generated from trusted numeric IDs and GUIDs are ever written or removed.
+internal sealed class Archive
+{
+    // Keep the original hosted-run layout so upgrades retain existing history.
+    internal static string Root(string baseDir, bool solo, ulong owner, int profile) =>
+        Path.Combine(solo ? Path.Combine(baseDir, "singleplayer") : baseDir,
+            owner.ToString(), profile.ToString());
+
+    private readonly string root;
+    private string Pointer => Path.Combine(root, "current.json");
+    private string Folder(Guid id) => Path.Combine(root, id.ToString("N"));
+    private string FileFor(Guid id, string ext) => Path.Combine(Folder(Index.Run), id.ToString("N") + ext);
+    public RunIndex Index { get; private set; }
+    private const string Marker = ".noderewind";
+    public const int MaxSize = 16 * 1024 * 1024;
+
+    private static void SafeDir(string path)
+    {
+        Directory.CreateDirectory(path);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Unexpected directory link");
+    }
+
+    private static void Atomic(string path, byte[] data)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(data);
+                file.Flush(true);
+            }
+            File.Move(temp, path, true);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null)
+    {
+        this.root = root;
+        SafeDir(root);
+        RunIndex? old = null;
+        if (File.Exists(Pointer))
+        {
+            try { old = JsonSerializer.Deserialize<RunIndex>(File.ReadAllBytes(Pointer)); }
+            catch (JsonException ex) { warn(ex); }
+        }
+        if (!confirmedNew && old != null && old.Identity == identity)
+        {
+            Index = old;
+            VerifyOwner(old.Run);
+            return;
+        }
+        Index = new(Guid.NewGuid(), identity, null);
+        var folder = Folder(Index.Run);
+        SafeDir(folder);
+        Atomic(Path.Combine(folder, Marker), Index.Run.ToByteArray());
+        if (first is { } initial) Append(initial.meta,initial.data);
+        else Publish(Index);
+        if (confirmedNew && old != null)
+        {
+            try { Prune(old.Run); }
+            catch (Exception ex) { warn(ex); }
+        }
+    }
+
+    private void VerifyOwner(Guid run)
+    {
+        var dir = Folder(run);
+        if (!Directory.Exists(dir) || (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0 ||
+            !File.ReadAllBytes(Path.Combine(dir, Marker)).SequenceEqual(run.ToByteArray()))
+            throw new IOException("Archive ownership could not be verified");
+    }
+
+    private void Prune(Guid old)
+    {
+        if (old == Index.Run) return;
+        VerifyOwner(old);
+        var dir = Folder(old);
+        foreach (var file in Directory.EnumerateFiles(dir))
+        {
+            var name = Path.GetFileName(file);
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
+            if (name == "recovery.nr" || name == "recovery.sha256" ||
+                (Path.GetExtension(name) is ".nr" or ".json" &&
+                 Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "N", out _)))
+                File.Delete(file);
+        }
+        if (Directory.EnumerateFileSystemEntries(dir).All(p => Path.GetFileName(p) == Marker))
+        {
+            File.Delete(Path.Combine(dir, Marker));
+            Directory.Delete(dir, false);
+        }
+    }
+
+    private void Publish(RunIndex next)
+    {
+        Atomic(Pointer, JsonSerializer.SerializeToUtf8Bytes(next));
+        Index = next;
+    }
+
+    public Checkpoint Append(Snapshot meta, byte[] data)
+    {
+        if (meta.Identity != Index.Identity || data.Length is 0 or > MaxSize)
+            throw new InvalidDataException("Invalid run or payload");
+        VerifyOwner(Index.Run);
+        var point = new Checkpoint(Guid.NewGuid(), Index.Head, meta, Convert.ToHexString(SHA256.HashData(data)));
+        Atomic(FileFor(point.Id, ".nr"), data);
+        Atomic(FileFor(point.Id, ".json"), JsonSerializer.SerializeToUtf8Bytes(point));
+        Publish(Index with { Head = point.Id });
+        return point;
+    }
+
+    private Checkpoint Get(Guid id)
+    {
+        var p = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllBytes(FileFor(id, ".json")));
+        if (p?.Id != id || p.Meta?.Identity != Index.Identity) throw new InvalidDataException("Bad checkpoint");
+        return p;
+    }
+
+    public byte[] Read(Checkpoint point)
+    {
+        VerifyOwner(Index.Run);
+        if (Get(point.Id) != point) throw new InvalidDataException("Changed checkpoint");
+        var path = FileFor(point.Id, ".nr");
+        if (new FileInfo(path).Length is 0 or > MaxSize) throw new InvalidDataException("Invalid size");
+        var data = File.ReadAllBytes(path);
+        if (Convert.ToHexString(SHA256.HashData(data)) != point.Digest)
+            throw new InvalidDataException("Damaged checkpoint");
+        return data;
+    }
+
+    public List<Checkpoint> Branch(Action<Exception> warn)
+    {
+        var result = new List<Checkpoint>();
+        var seen = new HashSet<Guid>();
+        var next = Index.Head;
+        while (next is Guid id && seen.Add(id))
+        {
+            Checkpoint p;
+            try { p = Get(id); }
+            catch (Exception ex) { warn(ex); break; }
+            next = p.Parent;
+            try { Read(p); result.Add(p); }
+            catch (Exception ex) { warn(ex); }
+        }
+        return result;
+    }
+
+    public void Select(Checkpoint point)
+    {
+        Read(point);
+        Publish(Index with { Head = point.Id });
+    }
+
+    public string Backup(byte[] data)
+    {
+        VerifyOwner(Index.Run);
+        if (data.Length is 0 or > MaxSize) throw new InvalidDataException("Invalid recovery save");
+        var path = Path.Combine(Folder(Index.Run), "recovery.nr");
+        Atomic(path, data);
+        var hash = SHA256.HashData(data);
+        if (!SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(hash))
+            throw new IOException("Backup verification failed");
+        Atomic(Path.Combine(Folder(Index.Run), "recovery.sha256"), hash);
+        return path;
+    }
+}

@@ -1,0 +1,11 @@
+bin/
+obj/
+out/
+.vs/
+.idea/
+*.user
+*.save
+*.log
+*.dll
+*.pck
+*.zip

@@ -1,0 +1,171 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Multiplayer;
+using MegaCrit.Sts2.Core.Saves.Managers;
+using MegaCrit.Sts2.Core.Saves.Test;
+
+using MegaCrit.Sts2.Core.Multiplayer.Serialization;
+using MegaCrit.Sts2.Core.Saves;
+using static Checks;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+
+public class FakeService : DispatchProxy
+{
+    public int Disconnects, Updates;
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        switch (method!.Name)
+        {
+            case "get_NetId": return 123UL;
+            case "Disconnect": Disconnects++; break;
+            case "Update": Updates++; break;
+            default: throw new NotSupportedException(method.Name);
+        }
+        return null;
+    }
+}
+
+static class GameChecks
+{
+    public static void Run(string path)
+    {
+        Console.WriteLine($"Smoke testing the compiled DLL on {Environment.Version}");
+        var assembly = Assembly.LoadFrom(path);
+        var patches = new Harmony("NodeRewind.offline-tests");
+        try
+        {
+            patches.PatchAll(assembly);
+            var methods = patches.GetPatchedMethods().ToArray();
+            foreach (var method in methods) Console.WriteLine($"  {method.DeclaringType!.Name}.{method.Name}");
+            Check(methods.Length >= 13,"Harmony targets patched on the bundled CLR");
+            Check(methods.Any(m=>m.DeclaringType?.Name=="NPlayerHand" && m.Name=="_UnhandledInput"),
+                "gamepad hand actions guarded during rewind");
+            Check(new[]{"SetUpNewSingleplayer","SetUpSavedSingleplayer","SetUpNewMultiplayer","SetUpSavedMultiplayer"}
+                .All(name => methods.Any(m => m.DeclaringType == typeof(MegaCrit.Sts2.Core.Runs.RunManager) && m.Name == name)),
+                "both new and continue hooks installed for each mode");
+        }
+        finally { patches.UnpatchAll(patches.Id); }
+        Check(!patches.GetPatchedMethods().Any(), "test patches removed");
+
+        var saves = assembly.GetType("NodeRewind.Saves",true)!;
+        var slot = AccessTools.Method(saves,"MatchesSlot").CreateDelegate<Func<NetGameType?,bool,bool>>();
+        var file = AccessTools.Method(saves,"MatchesFile").CreateDelegate<Func<string,bool,bool>>();
+        Check(slot(NetGameType.Singleplayer,false) && !slot(NetGameType.Singleplayer,true),"solo only observes local solo writes");
+        Check(slot(NetGameType.Host,true) && !slot(NetGameType.Host,false),"host only observes hosted writes");
+        Check(new NetGameType?[]{null,NetGameType.Client,NetGameType.Replay}.All(t=>!slot(t,true) && !slot(t,false)),
+            "disconnected, client and replay roles cannot archive");
+        var service = DispatchProxy.Create<INetGameService,FakeService>();
+        var original = (FakeService)service;
+        var proxyType = assembly.GetType("NodeRewind.KeepSession",true)!;
+        for (int i=0; i<10; i++)
+        {
+            var proxy = (INetGameService)Activator.CreateInstance(proxyType,service)!;
+            proxy.Update();
+            proxy.Disconnect(NetError.Quit,true);
+            if (proxy.NetId!=123UL) throw new Exception("Wrong net ID");
+        }
+        Check(original.Disconnects==0 && original.Updates==10,"proxy forwards identity and updates while suppressing cleanup disconnects");
+        service.Disconnect(NetError.Quit,true);
+        Check(original.Disconnects==1,"real disconnect remains available");
+        var type = assembly.GetType("NodeRewind.RewindMessage",true)!;
+        var f = BindingFlags.Instance|BindingFlags.NonPublic;
+        // Seed only this process's type registry. No running game or real profiles.
+        MegaCrit.Sts2.Core.Modding.AssemblyInfo.Init();
+        MegaCrit.Sts2.Core.Modding.AssemblyInfo.MockTypes = new() { [type] = (null!,true) };
+        var field = AccessTools.Field(typeof(MessageTypes),"_cache");
+        field.SetValue(null,new NetTypeCache<INetMessage>(new(){type}));
+        // The normal constructor accesses the Godot OS logger. Exercise just the
+        // native framing methods with isolated, initialized packet buffers.
+        var bus = (NetMessageBus)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(NetMessageBus));
+        AccessTools.Field(typeof(NetMessageBus),"_reader").SetValue(bus,new PacketReader());
+        AccessTools.Field(typeof(NetMessageBus),"_writer").SetValue(bus,new PacketWriter());
+        var id = Guid.NewGuid().ToString("N");
+        foreach (string kind in new[]{"Offer","Ack","Progress","Proceed","Abort","Prepare"})
+        {
+            object send = Activator.CreateInstance(type)!;
+            void Assign(string key,object value) => type.GetField(key,f)!.SetValue(send,value);
+            Assign("Id",id);
+            Assign("Text","Node 3 · 回溯");
+            Assign("Count",2);
+            Assign("Total",3);
+            Assign("Kind",Enum.Parse(type.GetField("Kind",f)!.FieldType,kind));
+            if (kind=="Prepare")
+            {
+                var sample = new SerializableRun { StartTime=12345, CurrentActIndex=1, SchemaVersion=22,
+                    Players=new(), SerializableRng=new(){Seed="TEST"}, SerializableOdds=new(),
+                    SerializableSharedRelicGrabBag=new() };
+                sample.VisitedMapCoords.Add(new(2,3));
+                Assign("Save",sample);
+                var m = new MockGodotFileIo("user://offline");
+                var store = new RunSaveManager(1,m,null!,false);
+                int completed=0;
+                store.Saved += () => completed++;
+                store.SaveRun(sample,true).GetAwaiter().GetResult();
+                var mp = RunSaveManager.GetRunSavePath(1,RunSaveManager.multiplayerRunSaveFileName,null);
+                var json = m.ReadFile(mp);
+                var decode = assembly.GetType("NodeRewind.Saves")!.GetMethod("Decode",BindingFlags.Static|BindingFlags.NonPublic)!;
+                var copy = (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(json!)})!;
+                Check(completed==1 && copy.StartTime==12345 && copy.VisitedMapCoords.Single().row==3,
+                    "native save -> in-memory file -> NodeRewind decode");
+                var solo = RunSaveManager.GetRunSavePath(1,RunSaveManager.runSaveFileName,null);
+                Check(file(solo,false) && !file(solo,true) && file(mp,true) && !file(mp,false) &&
+                    !file(solo+".backup",false), "native filename filter separates modes and ignores backups");
+                var individual = new SerializableRun { StartTime=67890, CurrentActIndex=0, SchemaVersion=22,
+                    Players=new(){ new(){NetId=1} }, SerializableRng=new(){Seed="SOLO"}, SerializableOdds=new(),
+                    SerializableSharedRelicGrabBag=new() };
+                individual.VisitedMapCoords.Add(new(1,2));
+                store.SaveRun(individual,false).GetAwaiter().GetResult();
+                var singleJson = m.ReadFile(solo);
+                SerializableRun Decode(string raw) => (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(raw)})!;
+                var resumed = Decode(singleJson!);
+                Check(completed==2 && resumed.StartTime==67890 && resumed.Players.Single().NetId==1 &&
+                    resumed.VisitedMapCoords.Single().row==2 && m.ReadFile(mp)==json,
+                    "native solo save and decode leave multiplayer data untouched");
+                resumed.VisitedMapCoords.Add(new(2,3));
+                store.SaveRun(resumed,false).GetAwaiter().GetResult();
+                var recovery = m.ReadFile(solo);
+                for (int i=0; i<3; ++i)
+                {
+                    store.SaveRun(Decode(singleJson!),false).GetAwaiter().GetResult();
+                    Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==1 && m.ReadFile(mp)==json,
+                        "solo checkpoint round trip "+(i+1));
+                    store.SaveRun(Decode(recovery!),false).GetAwaiter().GetResult();
+                }
+                Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==2 && m.ReadFile(mp)==json,
+                    "restoring solo backup leaves hosted save intact");
+                var priorCount = completed;
+                m.ShouldFailWrites = true;
+                bool failed=false;
+                try { store.SaveRun(sample,true).GetAwaiter().GetResult(); }
+                catch (Exception) { failed=true; }
+                Check(completed==priorCount && failed,"failed native write did not report success");
+                failed=false;
+                try { store.SaveRun(individual,false).GetAwaiter().GetResult(); }
+                catch (Exception) { failed=true; }
+                Check(failed && completed==priorCount && m.ReadFile(solo)==recovery && m.ReadFile(mp)==json,
+                    "failed solo write preserves both native saves");
+            }
+            var serializer = typeof(NetMessageBus).GetMethod("SerializeMessage")!.MakeGenericMethod(type);
+            object[] parameters = { (ulong)42,send,0 };
+            var packet = (byte[])serializer.Invoke(bus,parameters)!;
+            Check(bus.TryDeserializeMessage(packet,out var decoded,out var sender) && sender==42 &&
+                decoded?.GetType()==type && (string?)type.GetField("Id",f)!.GetValue(decoded)==id,
+                kind+" framed bus packet");
+            var writer = new PacketWriter();
+            writer.Reset();
+            ((INetMessage)send).Serialize(writer);
+            var reader = new PacketReader();
+            reader.Reset(writer.Buffer);
+            var receive = (INetMessage)Activator.CreateInstance(type)!;
+            receive.Deserialize(reader);
+            object? Read(string key) => type.GetField(key,f)!.GetValue(receive);
+            Check((string?)Read("Id")==id && (string?)Read("Text")=="Node 3 · 回溯" &&
+                Read("Kind")?.ToString()==kind && (int)Read("Total")! == 3 &&
+                (kind!="Prepare" || Read("Save") is SerializableRun {StartTime:12345,CurrentActIndex:1}),
+                kind+" native packet round trip");
+        }
+    }
+}

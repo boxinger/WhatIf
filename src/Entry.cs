@@ -1,0 +1,52 @@
+global using System;
+global using System.Collections.Generic;
+global using System.IO;
+global using System.Linq;
+global using System.Threading.Tasks;
+global using HarmonyLib;
+global using MegaCrit.Sts2.Core.Runs;
+global using MegaCrit.Sts2.Core.Saves;
+global using MegaCrit.Sts2.Core.Multiplayer.Game;
+global using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Logging;
+
+#if OFFLINE
+[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
+#endif
+
+namespace NodeRewind;
+
+[ModInitializer(nameof(Initialize))]
+public static class Entry
+{
+    private static bool loaded;
+    public static void Initialize()
+    {
+        if (loaded) return;
+        var harmony = new Harmony("NodeRewind");
+        try
+        {
+            var location = Path.GetDirectoryName(typeof(RunManager).Assembly.Location);
+            if (string.IsNullOrEmpty(location)) throw new IOException("Unknown game directory");
+            using var release = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(
+                Path.Combine(location,"..","release_info.json")));
+            if (release.RootElement.GetProperty("version").GetString() != Saves.Version)
+            {
+                Info("Unsupported game version. Rewind is disabled.");
+                return;
+            }
+            harmony.PatchAll(typeof(Entry).Assembly);
+            loaded = true;
+            Info("Loaded 0.3.0");
+        }
+        catch (Exception ex)
+        {
+            harmony.UnpatchAll(harmony.Id);
+            Error(ex);
+        }
+    }
+
+    internal static void Info(string text) => Log.Info("[NodeRewind] " + text);
+    internal static void Error(Exception ex) => Log.Error("[NodeRewind] " + ex);
+}
