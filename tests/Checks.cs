@@ -57,6 +57,7 @@ static class Checks
             Check(errors.Count == 1 && next.Index.Run != store.Index.Run, "fresh run independent of seed");
             ModeChecks.Run(folder, snap);
             RewindGateChecks.Run();
+            ActChecks.Run(folder);
             ProtocolChecks.Run(); try { GameChecks.Run(args[0]); } catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; return; }
             Console.WriteLine($"{passed} checks passed.");
         }

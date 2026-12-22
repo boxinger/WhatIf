@@ -12,7 +12,7 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Logging;
 
 #if OFFLINE
-[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
 #endif
 
 namespace NodeRewind;
@@ -38,7 +38,7 @@ public static class Entry
             }
             harmony.PatchAll(typeof(Entry).Assembly);
             loaded = true;
-            Info("Loaded 0.3.0");
+            Info("Loaded 0.4.0");
         }
         catch (Exception ex)
         {

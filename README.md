@@ -1,4 +1,4 @@
-# NodeRewind · 节点回溯 0.3.0
+# NodeRewind · 节点回溯 0.4.0
 
 Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports single-player and multiplayer. In multiplayer, everyone needs the same version. No QuickSL, BaseLib or separate server is required.
 
@@ -10,9 +10,9 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 
 ## Install and use / 安装与使用
 
-1. Close the game. When upgrading, move the old NodeRewind folder outside mods. Extract NodeRewind-0.3.0.zip into mods. Confirm that mods/NodeRewind contains NodeRewind.dll and NodeRewind.json directly. Disable other reload mods during testing.
+1. Close the game. When upgrading, move the old NodeRewind folder outside mods. Extract NodeRewind-0.4.0.zip into mods. Confirm that mods/NodeRewind contains NodeRewind.dll and NodeRewind.json directly. Disable other reload mods during testing.
 
-   退出游戏。升级时先把原有 NodeRewind 文件夹移出 mods，再把 NodeRewind-0.3.0.zip 解压到 mods。确认 mods/NodeRewind 下直接放着 NodeRewind.dll 和 NodeRewind.json。测试时请停用其他读档类 Mod。
+   退出游戏。升级时先把原有 NodeRewind 文件夹移出 mods，再把 NodeRewind-0.4.0.zip 解压到 mods。确认 mods/NodeRewind 下直接放着 NodeRewind.dll 和 NodeRewind.json。测试时请停用其他读档类 Mod。
 
 2. Start or continue a standard run with saving enabled. Once a checkpoint exists, you can request a rewind from an unfinished room, including during combat. Finish any active targeting first. The solo player or host opens **Esc → Rewind to Node**. Green nodes have checkpoints. Brackets mark the current node. Select a node and a save phase. The mod can only offer checkpoints it recorded.
 
@@ -25,6 +25,16 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 4. **Multiplayer** — The host requests a rewind. Every other player must agree within 30 seconds. After unanimous agreement, each machine must finish pending actions and acknowledge readiness. A veto, timeout, disconnect or failed preparation cancels the request. A failure after the switch starts may disconnect the party. The host attempts to restore the last save for manual continuation.
 
    **多人** — 房主发起申请，其他玩家须在 30 秒内全员同意。全票通过后，每台机器需完成动作结算并确认就绪。拒绝、超时、掉线或准备失败会取消申请。开始切换后若发生故障，可能断开连接。房主会尝试恢复切换前的存档，以便手动续局。
+
+### Earlier acts / 历史章节
+
+The tabs above the map open on the current act. To return from Act 3 to Act 1, choose Act 1, select a green node and check the act, floor and phase before confirming. In multiplayer, these details also appear on the ballot. After a successful load, old Act 2 and Act 3 checkpoints stay on disk but disappear from the picker. Reaching Act 2 again starts a new route from your chosen checkpoint.
+
+地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
+
+The archive format is unchanged from v0.3.0. Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.4.0 on every machine before playing together.
+
+沿用 v0.3.0 归档格式。历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.4.0。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -42,9 +52,9 @@ If recovery is needed, check the save before starting a new run. To uninstall, c
 
 ## Checkpoints / 检查点
 
-The solo player or host archives complete native saves locally. You can select recorded room boundaries on the current act's active route. You cannot rewind to an arbitrary turn or animation. Rewinding changes the active branch. Old branches stay on disk until cleanup. Profile progress, unlocks and achievements do not rewind.
+The solo player or host archives complete native saves locally. You can select recorded room boundaries across all acts on the active route. You cannot rewind to an arbitrary turn or animation. Rewinding changes the active branch. Old branches stay on disk until cleanup. Profile progress, unlocks and achievements do not rewind.
 
-单人玩家或房主在本机归档完整原版存档。可选择当前章节活动路线上的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
+单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
 ```text
 %LOCALAPPDATA%\NodeRewind\singleplayer\<account-id>\<profile-id>\
@@ -91,6 +101,7 @@ The installer refuses to overwrite an existing NodeRewind folder. The ZIP includ
 | src/Entry.cs | Version guard and Harmony startup / 版本检查与补丁加载 |
 | src/Saves.cs | Run identity, async save observation / 游戏局识别及异步存档监听 |
 | src/Core/Archive.cs | Immutable payloads, branch pointer, ownership checks / 快照、分支、清理 |
+| src/Core/ActHistory.cs | Saved maps, route validation and layout comparison / 历史地图、路线校验与布局比对 |
 | src/Core/RewindGate.cs | Action and combat readiness, cancellation and timeout / 动作和战斗状态检查、取消与超时 |
 | src/Core/Consensus.cs | Per-request acknowledgement ledger / 分阶段确认 |
 | src/Session.cs | Authority, votes, native save packets and barriers / 权限、投票、存档传输、同步屏障 |
@@ -107,6 +118,8 @@ In multiplayer, the transfer sends a native SerializableRun inside a custom mess
 
 ## Live acceptance checklist / 游戏内验收
 
+- [ ] Solo and multiplayer, go from Act 3 to Act 1 during combat. Check the target, map, music, rewards and next fight. 单人及多人从第三章战斗回到第一章，核对落点、地图、音乐、奖励和下一场战斗。
+- [ ] Decline a cross-act request. Then accept, continue from the menu and enter the next act again. Verify all peers see the new route and the old branch stays hidden. 否决一次跨章申请，再同意回溯、退出续局、重新进入下一章。确认各端路线一致，旧分支不可选。
 - [ ] During a fight, play one card. Rewind to an earlier room or the current entry. Check HP, cards, enemy actions and the next turn. Verify that the discarded turn generated no extra checkpoint. 战斗中出一张牌，回到上一节点或本房间入口。核对血量、卡牌、敌人动作及下一回合，确认被放弃的回合没有新增检查点。
 - [ ] Request during enemy actions, a shop, an event and a reward. Cancel during preparation and check that input returns. 在敌人行动、商店、事件、奖励阶段发起回溯，准备期间取消并检查操作恢复。
 - [ ] With two players, decline during combat and resume. Then accept while one player is resolving an effect. Verify both players reach the target and no old damage carries over. 双人战斗中先否决并继续游戏，再在一人结算效果时全票同意。核对双方落点，确认旧伤害没有继续结算。

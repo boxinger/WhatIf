@@ -146,9 +146,8 @@ internal sealed class Archive
         return data;
     }
 
-    public List<Checkpoint> Branch(Action<Exception> warn)
+    private IEnumerable<Checkpoint> Ancestors(Action<Exception> warn)
     {
-        var result = new List<Checkpoint>();
         var seen = new HashSet<Guid>();
         var next = Index.Head;
         while (next is Guid id && seen.Add(id))
@@ -157,15 +156,32 @@ internal sealed class Archive
             try { p = Get(id); }
             catch (Exception ex) { warn(ex); break; }
             next = p.Parent;
+            yield return p;
+        }
+    }
+
+    public List<Checkpoint> Branch(Action<Exception> warn)
+    {
+        var result = new List<Checkpoint>();
+        foreach (var p in Ancestors(warn))
+        {
             try { Read(p); result.Add(p); }
             catch (Exception ex) { warn(ex); }
         }
         return result;
     }
 
+    // A previously displayed selection cannot jump into an abandoned branch.
+    public byte[] ReadActive(Checkpoint point)
+    {
+        if (!Ancestors(ex => throw new InvalidDataException("Broken branch", ex)).Contains(point))
+            throw new InvalidDataException("Target is no longer on the current branch");
+        return Read(point);
+    }
+
     public void Select(Checkpoint point)
     {
-        Read(point);
+        ReadActive(point);
         Publish(Index with { Head = point.Id });
     }
 

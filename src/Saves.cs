@@ -124,7 +124,9 @@ internal static class Saves
             Pending.Any(item => Identity(Decode(item.data)) != identity))
             throw new InvalidDataException("New run could not be validated");
         // A late write from a previous run must never authorize pruning this slot.
-        Validate(Decode(Pending[0].data), live, StartTime);
+        var first = Decode(Pending[0].data);
+        if (first.CurrentActIndex != live.CurrentActIndex) throw new InvalidDataException("Wrong initial act");
+        Validate(first, live, StartTime);
         Current = Open(identity, true);
         fresh = null;
         Entry.Info("Confirmed new run " + Current.Index.Run);
@@ -139,14 +141,20 @@ internal static class Saves
         return result.SaveData;
     }
 
-    internal static SerializableRun Target(Checkpoint cp)
+    internal static SerializableRun ReadSnapshot(Checkpoint cp)
     {
-        var save = Decode(Current!.Read(cp));
+        var save = Decode(Current!.ReadActive(cp));
         var pos = save.VisitedMapCoords.Last();
         if (cp.Meta.Version != Version || save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>()
             || Identity(save) != Current.Index.Identity || save.CurrentActIndex != cp.Meta.Act ||
             pos.col != cp.Meta.Col || pos.row != cp.Meta.Row)
             throw new InvalidDataException("Incompatible target");
+        return save;
+    }
+
+    internal static SerializableRun Target(Checkpoint cp)
+    {
+        var save = ReadSnapshot(cp);
         return Solo ? save : RunManager.CanonicalizeSave(save, RunManager.Instance.NetService.NetId);
     }
 
@@ -157,9 +165,9 @@ internal static class Saves
         if ((startTime.HasValue && save.StartTime != startTime) || save.SerializableRng.Seed != origin.Rng.StringSeed ||
             !origin.Players.Select(p=>p.NetId).OrderBy(x=>x).SequenceEqual(save.Players.Select(p=>p.NetId).OrderBy(x=>x)) ||
             save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>() ||
-            save.CurrentActIndex != origin.CurrentActIndex || save.GameMode != origin.GameMode ||
-            save.VisitedMapCoords.Count == 0 ||
-            !save.VisitedMapCoords.SequenceEqual(origin.VisitedMapCoords.Take(save.VisitedMapCoords.Count)))
+            save.GameMode != origin.GameMode ||
+            !ActHistory.Matches(save, origin.CurrentActIndex, origin.Acts.Select(a=>a.Id).ToArray(),
+                origin.VisitedMapCoords, origin.MapPointHistory))
             throw new InvalidDataException("Incompatible run or party");
     }
 

@@ -3,7 +3,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <GameDir Condition="'$(GameDir)'==''">D:\Steam\App\steamapps\common\Slay the Spire 2</GameDir>
     <GameBin>$(GameDir)\data_sts2_windows_x86_64</GameBin>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

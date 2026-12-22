@@ -311,7 +311,9 @@ internal sealed class Rewind
     {
         var data = new
         {
-            id = Saves.Identity(s), act = s.CurrentActIndex, nodes = s.VisitedMapCoords.Select(c=>new {c.col,c.row}),
+            id = Saves.Identity(s), act = s.CurrentActIndex, actId = s.Acts[s.CurrentActIndex].Id?.ToString(),
+            layout = ActHistory.Layout(s),
+            nodes = s.VisitedMapCoords.Select(c=>new {c.col,c.row}),
             rng = s.SerializableRng.Rngs.OrderBy(x=>x.Key).Select(x=>new {x.Key,x.Value.counter}),
             players = s.Players.Select(p=>new {
                 p.NetId,p.CurrentHp,p.MaxHp,p.Gold,

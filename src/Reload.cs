@@ -58,7 +58,9 @@ internal static class Reload
     internal static SerializableRun Verify(RunState state, SerializableRun target)
     {
         var rm = RunManager.Instance;
-        if (rm.DebugOnlyGetState() != state || state.CurrentMapCoord != target.VisitedMapCoords.Last())
+        if (rm.DebugOnlyGetState() != state || state.CurrentActIndex != target.CurrentActIndex ||
+            !state.Act.Id.Equals(target.Acts[target.CurrentActIndex].Id) ||
+            state.CurrentMapCoord != target.VisitedMapCoords.Last())
             throw new InvalidDataException("Wrong destination");
         var restored = rm.ToSave(null);
         if (restored.StartTime != target.StartTime || restored.CurrentActIndex != target.CurrentActIndex ||

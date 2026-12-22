@@ -238,11 +238,58 @@ internal static class UI
             return;
         }
         var state = RunManager.Instance.DebugOnlyGetState()!;
-        var points = Saves.Current.Branch(Entry.Error).Where(p=>p.Meta.Act==state.CurrentActIndex)
-            .Where(p=>state.VisitedMapCoords.Any(c=>c.row==p.Meta.Row && c.col==p.Meta.Col)).ToList();
+        var branch = Saves.Current.Branch(Entry.Error)
+            .Where(p=>p.Meta.Version==Saves.Version && p.Meta.Act>=0 && p.Meta.Act<=state.CurrentActIndex).ToList();
+        var pages = new Dictionary<int,ActPage>();
+        pages[state.CurrentActIndex] = new(state.Map, state.VisitedMapCoords,
+            ActHistory.Visible(branch, state.CurrentActIndex, state.VisitedMapCoords));
+        // The newest valid snapshot in each earlier act supplies its map and visited route.
+        // Reading it must not switch the live run, advance its RNG or generate a new map.
+        foreach (var cp in branch)
+        {
+            int act = cp.Meta.Act;
+            if (pages.ContainsKey(act)) continue;
+            try
+            {
+                var saved = Saves.ReadSnapshot(cp);
+                Saves.Validate(saved, state, Saves.StartTime);
+                pages[act] = new(ActHistory.RestoreMap(saved), saved.VisitedMapCoords,
+                    ActHistory.Visible(branch, act, saved.VisitedMapCoords));
+            }
+            catch (Exception ex) { Entry.Error(ex); }
+        }
+        ShowAct(state, pages, state.CurrentActIndex);
+    }
+
+    private sealed record ActPage(ActMap Map, IReadOnlyList<MapCoord> Route, List<Checkpoint> Points);
+
+    private static void ShowAct(RunState state, Dictionary<int,ActPage> pages, int act)
+    {
+        if (state != RunManager.Instance.DebugOnlyGetState() || !Session.CanRequestRewind())
+        {
+            Close();
+            return;
+        }
+        var page = pages[act];
+        var points = page.Points;
+        var map = page.Map;
         var box = Window(T("Rewind to Node","节点回溯"),true);
         selecting = true;
         escape = Close;
+        var tabs = Add(box,new HBoxContainer());
+        for (int i=0; i<state.Acts.Count; i++)
+        {
+            int index = i;
+            bool current = index == state.CurrentActIndex;
+            var name = T($"Act {index+1}",$"第 {index+1} 章") + (current ? T("  ·  Current","  ·  当前") : "");
+            var tab = Btn(tabs,name,() =>
+            {
+                if (index != act) ShowAct(state,pages,index);
+            },index==act);
+            tab.Disabled = !pages.ContainsKey(index);
+            if (tab.Disabled) tab.TooltipText = T("No available checkpoints","暂无可用检查点");
+            else if (index==act) tab.AddThemeColorOverride("font_color",Mint);
+        }
         var body = Add(box,new HBoxContainer());
         body.AddThemeConstantOverride("separation",20);
         var scroll = Add(body,new ScrollContainer {CustomMinimumSize=new Vector2(590,440),
@@ -250,7 +297,7 @@ internal static class UI
         var plot = Add(scroll,new Control {MouseFilter=Control.MouseFilterEnum.Ignore});
         var sidebar = Add(body,new VBoxContainer {CustomMinimumSize=new Vector2(296,0)});
         sidebar.AddThemeConstantOverride("separation",14);
-        LabelOf(sidebar,T($"ACT {state.CurrentActIndex+1}",$"第 {state.CurrentActIndex+1} 章"),20,Gold);
+        LabelOf(sidebar,T($"ACT {act+1}",$"第 {act+1} 章"),20,Gold);
         LabelOf(sidebar,T("Green • saved   /   Gray • unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
         var detail = LabelOf(sidebar,points.Count==0 ? T("No checkpoints","暂无检查点") :
             T("Select a saved node","请选择已保存的节点"),19);
@@ -276,8 +323,8 @@ internal static class UI
         }
         history.ItemSelected += i=>Choose((int)i);
         // A separate read-only projection of native coordinates and edge lists.
-        var nodes = state.Map.GetAllMapPoints().Append(state.Map.StartingMapPoint).Append(state.Map.BossMapPoint)
-            .Append(state.Map.SecondBossMapPoint).OfType<MapPoint>().DistinctBy(p=>p.coord).ToList();
+        var nodes = map.GetAllMapPoints().Append(map.StartingMapPoint).Append(map.BossMapPoint)
+            .Append(map.SecondBossMapPoint).OfType<MapPoint>().DistinctBy(p=>p.coord).ToList();
         int minCol=nodes.Min(p=>p.coord.col), maxCol=nodes.Max(p=>p.coord.col);
         int minRow=nodes.Min(p=>p.coord.row), maxRow=nodes.Max(p=>p.coord.row);
         Vector2 Pos(MapCoord c) => new(42+(c.col-minCol)*482f/Math.Max(1,maxCol-minCol),32+(maxRow-c.row)*66);
@@ -285,7 +332,7 @@ internal static class UI
         foreach (var node in nodes)
         foreach (var child in node.Children)
         {
-            var visited = state.VisitedMapCoords;
+            var visited = page.Route;
             bool used = visited.Zip(visited.Skip(1)).Any(pair=>pair.First==node.coord && pair.Second==child.coord);
             Add(plot,new Line2D {Points=new[]{Pos(node.coord),Pos(child.coord)},Width=used?4:2,
                 DefaultColor=used?new Color("76ae99"):new Color("364c56")});
@@ -294,7 +341,7 @@ internal static class UI
         {
             var c = node.coord;
             var local = points.Where(p=>p.Meta.Row==c.row && p.Meta.Col==c.col).ToList();
-            var current = state.CurrentMapCoord==c;
+            var current = act==state.CurrentActIndex && state.CurrentMapCoord==c;
             var label = local.Count>0 ? local[0].Meta.Floor.ToString() : "·";
             var b = Add(plot,new Button {Text=current?"["+label+"]":label,Disabled=local.Count==0,
                 Position=Pos(c)-new Vector2(27,21),Size=new Vector2(54,42),TooltipText=Room(node.PointType.ToString())});
@@ -316,7 +363,8 @@ internal static class UI
                 Choose(initial);
             };
         }
-        if (state.CurrentMapCoord is MapCoord here)
+        MapCoord? focus = act==state.CurrentActIndex ? state.CurrentMapCoord : page.Route.Last();
+        if (focus is MapCoord here)
             Callable.From(()=> { if (GodotObject.IsInstanceValid(scroll)) scroll.ScrollVertical=(int)Pos(here).Y-165; }).CallDeferred();
     }
 }
