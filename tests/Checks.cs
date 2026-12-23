@@ -58,7 +58,6 @@ static class Checks
             Check(next.Index.Run != store.Index.Run, "fresh run independent of seed");
             CleanupChecks.Run(folder, snap);
             ModeChecks.Run(folder, snap);
-            MigrationChecks.Run(folder, snap);
             RewindGateChecks.Run();
             ActChecks.Run(folder);
             ProtocolChecks.Run(); try { GameChecks.Run(args[0]); } catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; return; }

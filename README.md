@@ -5,15 +5,15 @@
 <h1 align="center">WhatIf</h1>
 
 <p align="center">
-  <em>What if I’d fought the elite instead of stopping to rest?</em><br>
-  <em>如果当时没去休息，而是挑战了精英，会怎样？</em>
+  <em>What if I’d stopped to rest instead of taking on that elite?</em><br>
+  <em>如果当时不挑战精英，而是去休息就好了</em>
 </p>
 
 WhatIf lets you revisit a map node in your current **Slay the Spire 2** run and play out the choice you passed up. Go back on your own, or take the whole party with you if everyone agrees.
 
 WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当时没选的那条路。单人可以直接回溯，联机时全员同意就能一起回去。
 
-**WhatIf 0.5.0** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
+**WhatIf 0.5.1** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
 
 ## Features / 功能
 
@@ -28,16 +28,16 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 
 ## Install and play / 安装与使用
 
-1. Close the game. If upgrading, move any old `WhatIf` or `NodeRewind` folder out of `mods`. Everyone in a multiplayer run needs the same version.<br>
-   退出游戏。升级时，先把旧版 `WhatIf` 或 `NodeRewind` 文件夹移出 `mods`。联机玩家须安装相同版本。
-2. Extract `WhatIf-0.5.0.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
-   将 `WhatIf-0.5.0.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
+1. Close the game. If `mods/WhatIf` already exists, move it outside `mods` first. Everyone in a multiplayer run needs the same version.<br>
+   退出游戏。如已有 `mods/WhatIf`，请先把该文件夹移出 `mods`。联机玩家须安装相同版本。
+2. Extract `WhatIf-0.5.1.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
+   将 `WhatIf-0.5.1.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
 3. Enable WhatIf in the game. Once a checkpoint exists, open **Esc → Rewind to Node**, choose an act and a green node, then confirm or request a vote.<br>
    在游戏中启用 WhatIf。生成检查点后，按 **Esc → 节点回溯**，选择章节和绿色节点，再确认回溯或发起投票。
 
-> **Back up important saves.** Rewinding can replace your active save. Upgrading from NodeRewind? Continue your old run first. The first verified checkpoint of a new run triggers cleanup for that mode, account and profile.
+> **Back up important saves.** Rewinding can replace your active save. The first verified checkpoint of a new run triggers cleanup for that mode, account and profile.
 >
-> **请先备份重要存档。** 回溯可能改写当前存档。从 NodeRewind 升级时，如需迁移历史检查点，请先继续旧局。新局首个检查点通过校验后，会清理同一模式、账号和存档槽下的旧局归档。
+> **请先备份重要存档。** 回溯可能改写当前存档。新局首个检查点通过校验后，会清理同一模式、账号和存档槽下的旧局归档。
 
 ## Build from source / 从源码编译
 
@@ -51,9 +51,9 @@ Install **.NET SDK 8 or later** and the Steam version of the game listed above. 
 .\install.ps1
 ```
 
-The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.5.0.zip`. The second previews the installation. The third installs the mod.
+The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.5.1.zip`. The second previews the installation. The third installs the mod.
 
-第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.5.0.zip`。第二条预览安装操作，第三条执行安装。
+第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.5.1.zip`。第二条预览安装操作，第三条执行安装。
 
 If Steam detection fails, set `STS2_GAME_DIR` to the game folder containing `release_info.json`, then rerun the commands.
 

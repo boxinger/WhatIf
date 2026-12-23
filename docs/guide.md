@@ -2,7 +2,7 @@
 
 [Back to README / 返回项目首页](../README.md)
 
-## Compatibility and upgrades / 兼容性与升级
+## Getting started / 开始使用
 
 Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports single-player and multiplayer. In multiplayer, everyone needs the same version. No QuickSL, BaseLib or separate server is required.
 
@@ -11,14 +11,6 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 **Test with a disposable profile first.** Confirming a rewind can replace the active save for that mode. Back up important saves separately. Offline checks cover Harmony hooks, native saves in memory, mode isolation, archive integrity, voting and packet serialization. Scene transitions, rewards, live multiplayer, cloud behavior and recovery still need in-game validation.
 
 **请先用独立测试存档。** 确认回溯后，游戏可能改写当前模式的活动存档，请另行备份重要存档。离线检查覆盖 Harmony 补丁、内存中的原版存档读写、模式隔离、归档完整性、投票和网络序列化。场景切换、奖励恢复、实际联机、云同步和故障恢复仍需实机验证。
-
-**Upgrading from NodeRewind or WhatIf 0.4.x** — Version 0.5.0 uses `WhatIf` as its mod ID. Move `mods/NodeRewind` outside the game's mods folder before installing. Enable WhatIf in the game and restart if prompted. Everyone in a multiplayer session must upgrade together.
-
-**从 NodeRewind 或 WhatIf 0.4.x 升级** — 0.5.0 起，模组 ID 为 `WhatIf`。安装前把 `mods/NodeRewind` 整个移到游戏的 mods 目录之外。在游戏中启用 WhatIf，并按提示重启。联机前请全员一起升级。
-
-To keep a previous run, **continue it before starting a new one**. When there is no WhatIf index for that mode, account and profile, WhatIf imports the matching run from `%LOCALAPPDATA%\NodeRewind`. It checks ownership and file digests, copies checkpoints and recovery data, then publishes the new index. A committed new run also cleans verified older archives in the legacy location for that slot. Keep a separate backup if you want to retain them.
-
-如需保留旧局，请**先续局再开新局**。同一模式、账号和存档槽还没有 WhatIf 索引时，WhatIf 从 `%LOCALAPPDATA%\NodeRewind` 导入与续局匹配的归档。核对归属标记和文件摘要，复制检查点与恢复备份后，才写入新索引。新局成功建立首个检查点后，也会清理该存档槽下通过归属校验的旧版归档。如需长期保留，请另行备份。
 
 ## In-game controls / 游戏内操作
 
@@ -40,9 +32,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.5.0 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.5.1 on every machine before playing together.
 
-历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.5.0。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.5.1。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -114,9 +106,9 @@ The IDE project requires SDK 9 or later. Start your IDE with `STS2_GAME_DIR` set
 
 `-WhatIf` 是 PowerShell 的安装预演参数。要实际安装模组，请运行 `.\install.ps1`。
 
-The installer stops if it finds either WhatIf or NodeRewind in the mods folder. The ZIP includes only the manifest and DLL. Check %APPDATA%\SlayTheSpire2\logs\godot.log for [WhatIf].
+The installer stops if `mods/WhatIf` already exists. The ZIP includes the manifest, DLL and license. Check %APPDATA%\SlayTheSpire2\logs\godot.log for [WhatIf].
 
-安装脚本若在 mods 目录发现 WhatIf 或 NodeRewind 文件夹会停止。安装包只包含清单和 DLL。在 %APPDATA%\SlayTheSpire2\logs\godot.log 中搜索 [WhatIf] 查看日志。
+如果 `mods/WhatIf` 已存在，安装脚本会停止。安装包包含清单、DLL 和许可协议。在 %APPDATA%\SlayTheSpire2\logs\godot.log 中搜索 [WhatIf] 查看日志。
 
 ## Implementation / 实现说明
 
@@ -125,7 +117,6 @@ The installer stops if it finds either WhatIf or NodeRewind in the mods folder. 
 | src/Entry.cs | Version guard and Harmony startup / 版本检查与补丁加载 |
 | src/Saves.cs | Run identity, async save observation / 游戏局识别及异步存档监听 |
 | src/Core/Archive.cs | Immutable payloads, branch pointer, ownership checks / 快照、分支、归属检查 |
-| src/Core/Archive.Migration.cs | Verified import of matching legacy runs / 旧版归档匹配、验证及迁移 |
 | src/Core/Archive.Cleanup.cs | Old run discovery and cleanup retries / 旧局扫描与清理重试 |
 | src/Core/ActHistory.cs | Saved maps, route validation and layout comparison / 历史地图、路线校验与布局比对 |
 | src/Core/RewindGate.cs | Action and combat readiness, cancellation and timeout / 动作和战斗状态检查、取消与超时 |

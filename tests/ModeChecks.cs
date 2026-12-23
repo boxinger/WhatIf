@@ -13,7 +13,10 @@ static class ModeChecks
         var solo = Archive.Root(root,true,42,1);
         var profile = Archive.Root(root,true,42,2);
         var account = Archive.Root(root,true,43,1);
-        Check(host == Path.Combine(root,"42","1"),"v0.1 hosted archives keep their location");
+        Check(host == Path.Combine(root,"WhatIf","42","1"), "hosted checkpoints stay under WhatIf");
+        Check(solo == Path.Combine(root,"WhatIf","singleplayer","42","1"), "solo checkpoints stay under WhatIf");
+        try { Archive.Root("", false, 42, 1); throw new Exception("Expected missing local data path to fail"); }
+        catch (IOException) { Check(true, "missing local data cannot fall back to the working directory"); }
         void Fail(Exception e) => throw e;
         Archive New(string path, byte value) => new(path,snap.Identity,true,Fail,(snap,new[]{value}));
         Archive Continue(string path) => new(path,snap.Identity,false,Fail);
@@ -23,6 +26,10 @@ static class ModeChecks
             return a.Read(a.Branch(Fail).First())[0];
         }
 
+        var sibling = Path.Combine(root, "OtherApp", "42", "1");
+        var outside = New(sibling, 10);
+        var outsideRecovery = outside.Backup(new byte[]{11});
+        Check(Continue(host).Index.Head == null, "continuing does not import another application's checkpoints");
         var multiplayer = New(host,1);
         var single = New(solo,2);
         New(profile,3);
@@ -51,5 +58,6 @@ static class ModeChecks
         New(host,9);
         Check(!File.Exists(hostRecovery) && File.Exists(nextRecovery) && Head(solo)==8 &&
             Head(host)==9, "new hosted run cannot prune solo history");
+        Check(Head(sibling)==10 && File.Exists(outsideRecovery), "new runs leave other application folders untouched");
     }
 }

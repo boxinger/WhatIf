@@ -92,8 +92,9 @@ internal static class Saves
     {
         // Solo's network ID is always 1. Use the platform account that owns the native profile.
         var owner = Solo ? PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform) : RunManager.Instance.NetService.NetId;
-        return Archive.OpenProfile(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            Solo, owner, SaveManager.Instance.CurrentProfileId, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
+        var root = Archive.Root(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Solo, owner, SaveManager.Instance.CurrentProfileId);
+        return new Archive(root, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
     }
 
     [HarmonyPatch(typeof(NGame), "StartRun")]

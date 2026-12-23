@@ -16,13 +16,15 @@ internal record RunIndex(Guid Run, string Identity, Guid? Head);
 // Only paths generated from trusted numeric IDs and GUIDs are ever written or removed.
 internal sealed partial class Archive
 {
-    // Keep the original hosted-run layout so upgrades retain existing history.
-    internal static string Root(string baseDir, bool solo, ulong owner, int profile) =>
-        Path.Combine(solo ? Path.Combine(baseDir, "singleplayer") : baseDir,
+    internal static string Root(string local, bool solo, ulong owner, int profile)
+    {
+        if (!Path.IsPathFullyQualified(local)) throw new IOException("Local app data is unavailable");
+        var baseDir = Path.Combine(local, "WhatIf");
+        return Path.Combine(solo ? Path.Combine(baseDir, "singleplayer") : baseDir,
             owner.ToString(), profile.ToString());
+    }
 
     private readonly string root;
-    private readonly string? legacyRoot;
     private string Pointer => Path.Combine(root, "current.json");
     private string Folder(Guid id) => Path.Combine(root, id.ToString("N"));
     private string FileFor(Guid id, string ext) => Path.Combine(Folder(Index.Run), id.ToString("N") + ext);
@@ -43,7 +45,7 @@ internal sealed partial class Archive
         Directory.CreateDirectory(path);
     }
 
-    private static void Atomic(string path, byte[] data, bool overwrite = true)
+    private static void Atomic(string path, byte[] data)
     {
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -53,21 +55,18 @@ internal sealed partial class Archive
                 file.Write(data);
                 file.Flush(true);
             }
-            File.Move(temp, path, overwrite);
+            File.Move(temp, path, overwrite: true);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null, string? legacyRoot = null)
+    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null)
     {
         if (confirmedNew && first == null)
             throw new InvalidDataException("A new run requires a first checkpoint");
         this.root = root;
-        this.legacyRoot = legacyRoot;
         this.warn = warn;
         SafeDir(root);
-        if (!confirmedNew && legacyRoot != null && !File.Exists(Pointer))
-            ImportPreviousRun(legacyRoot, identity);
         RunIndex? old = null;
         // New runs never depend on the previous pointer for discovery or deletion.
         if (!confirmedNew && File.Exists(Pointer))
@@ -94,11 +93,10 @@ internal sealed partial class Archive
         }
     }
 
-    private void VerifyOwner(Guid run) => VerifyOwner(Folder(run), run, Marker);
-
-    private static void VerifyOwner(string dir, Guid run, string markerName)
+    private void VerifyOwner(Guid run)
     {
-        var marker = new FileInfo(Path.Combine(dir, markerName));
+        var dir = Folder(run);
+        var marker = new FileInfo(Path.Combine(dir, Marker));
         if (!Directory.Exists(dir) || (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0 ||
             !marker.Exists || (marker.Attributes & FileAttributes.ReparsePoint) != 0 || marker.Length != 16 ||
             !File.ReadAllBytes(marker.FullName).SequenceEqual(run.ToByteArray()))

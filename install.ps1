@@ -7,18 +7,12 @@ $info = Get-Content -Raw -LiteralPath (Join-Path $game 'release_info.json') | Co
 if ($info.version -ne 'v0.115.0') { throw 'Only Slay the Spire 2 v0.115.0 is supported.' }
 if (Get-Process -Name SlayTheSpire2 -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
 $source = Join-Path $PSScriptRoot 'out\WhatIf'
-$files = 'WhatIf.json','WhatIf.dll'
+$files = 'WhatIf.json','WhatIf.dll','LICENSE'
 foreach ($name in $files) {
     if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw 'Run build.ps1 first.' }
 }
 $mods = Join-Path $game 'mods'
 $dest = Join-Path $mods 'WhatIf'
-$legacy = Join-Path $mods 'NodeRewind'
-if (Test-Path -LiteralPath $legacy) {
-    $message = "Move the old installation at '$legacy' outside mods before installing WhatIf. Keep your checkpoint folder in LocalAppData."
-    if ($WhatIfPreference) { Write-Warning $message; return }
-    throw $message
-}
 if (Test-Path -LiteralPath $dest) {
     if ($WhatIfPreference) {
         Write-Warning "Existing installation at '$dest'. Move it outside mods before installing WhatIf."

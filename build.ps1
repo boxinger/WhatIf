@@ -24,6 +24,7 @@ $src = @((Get-ChildItem -LiteralPath $srcDir -Recurse -Filter '*.cs').FullName)
 dotnet $compiler @common /define:OFFLINE /target:library "/out:$stage\WhatIf.dll" @refs @src
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 Copy-Item -LiteralPath $manifest -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $stage -Force
 if ($Test) {
     & (Join-Path $PSScriptRoot 'tests\PathChecks.ps1')
     $testDirs = @((Join-Path $srcDir 'Core'), (Join-Path $PSScriptRoot 'tests'))
@@ -36,7 +37,7 @@ if ($Test) {
 }
 if ($Pack) {
     $ship = @(Get-ChildItem -LiteralPath $stage -Force)
-    if ($ship.Count -ne 2 -or ($ship | Where-Object { $_.Name -notin 'WhatIf.dll','WhatIf.json' })) {
+    if ($ship.Count -ne 3 -or ($ship | Where-Object { $_.Name -notin 'WhatIf.dll','WhatIf.json','LICENSE' })) {
         throw 'Unexpected files in package staging directory'
     }
     $version = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).version

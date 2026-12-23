@@ -12,7 +12,7 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Logging;
 
 #if OFFLINE
-[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.1.0")]
 [assembly: System.Reflection.AssemblyTitle(WhatIf.Entry.DisplayName)]
 [assembly: System.Reflection.AssemblyCompany("boxing")]
 [assembly: System.Reflection.AssemblyProduct(WhatIf.Entry.DisplayName)]
@@ -31,13 +31,6 @@ public static class Entry
         var harmony = new Harmony("WhatIf");
         try
         {
-            if (AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "NodeRewind") ||
-                File.Exists(Path.Combine(Path.GetDirectoryName(typeof(Entry).Assembly.Location) ?? "",
-                    "..", "NodeRewind", "NodeRewind.json")))
-            {
-                Info("Old NodeRewind installation detected. Move it outside mods and restart to enable WhatIf.");
-                return;
-            }
             var location = Path.GetDirectoryName(typeof(RunManager).Assembly.Location);
             if (string.IsNullOrEmpty(location)) throw new IOException("Unknown game directory");
             using var release = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(
