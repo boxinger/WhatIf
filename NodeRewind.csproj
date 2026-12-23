@@ -3,13 +3,19 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>0.4.0</Version>
-    <GameDir Condition="'$(GameDir)'==''">D:\Steam\App\steamapps\common\Slay the Spire 2</GameDir>
-    <GameBin>$(GameDir)\data_sts2_windows_x86_64</GameBin>
+    <Version>0.4.1</Version>
+    <GameDir Condition="'$(GameDir)'==''">$(STS2_GAME_DIR)</GameDir>
+    <GameBin Condition="'$(GameDir)' != ''">$(GameDir)\data_sts2_windows_x86_64</GameBin>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+  <Target Name="ValidateGameDirectory" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(GameDir)' == ''" Text="Set STS2_GAME_DIR or pass -p:GameDir pointing to your Slay the Spire 2 installation." />
+    <Error Condition="!Exists('$(GameBin)\sts2.dll')" Text="Game assemblies not found. Check GameDir or STS2_GAME_DIR." />
+  </Target>
   <ItemGroup>
     <Compile Include="src/**/*.cs"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(GameDir)' != ''">
     <Reference Include="sts2" HintPath="$(GameBin)\sts2.dll" Private="false"/>
     <Reference Include="GodotSharp" HintPath="$(GameBin)\GodotSharp.dll" Private="false"/>
     <Reference Include="0Harmony" HintPath="$(GameBin)\0Harmony.dll" Private="false"/>

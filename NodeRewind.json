@@ -3,7 +3,7 @@
   "name": "NodeRewind",
   "author": "NodeRewind",
   "description": "Single-player checkpoints and unanimous multiplayer rewinds. 单人节点回溯与多人全员投票回溯。",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "has_dll": true,
   "has_pck": false,
   "min_game_version": "0.115.0",

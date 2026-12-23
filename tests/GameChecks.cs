@@ -99,7 +99,7 @@ static class GameChecks
                     SerializableSharedRelicGrabBag=new() };
                 sample.VisitedMapCoords.Add(new(2,3));
                 Assign("Save",sample);
-                var m = new MockGodotFileIo("user://offline");
+                var m = new MockGodotFileIo("offline");
                 var store = new RunSaveManager(1,m,null!,false);
                 int completed=0;
                 store.Saved += () => completed++;

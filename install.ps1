@@ -1,7 +1,8 @@
 [CmdletBinding(SupportsShouldProcess)]
-param([string]$GameDir = 'D:\Steam\App\steamapps\common\Slay the Spire 2')
+param([string]$GameDir)
 $ErrorActionPreference = 'Stop'
-$game = (Resolve-Path -LiteralPath $GameDir).Path
+. (Join-Path $PSScriptRoot 'GameDirectory.ps1')
+$game = Resolve-NodeRewindGameDir -GameDir $GameDir
 $info = Get-Content -Raw -LiteralPath (Join-Path $game 'release_info.json') | ConvertFrom-Json
 if ($info.version -ne 'v0.115.0') { throw 'Only Slay the Spire 2 v0.115.0 is supported.' }
 if (Get-Process -Name SlayTheSpire2 -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
@@ -12,7 +13,13 @@ foreach ($name in $files) {
 }
 $mods = Join-Path $game 'mods'
 $dest = Join-Path $mods 'NodeRewind'
-if (Test-Path -LiteralPath $dest) { throw 'Existing NodeRewind folder detected. Move it aside before installation.' }
+if (Test-Path -LiteralPath $dest) {
+    if ($WhatIfPreference) {
+        Write-Warning "Already installed at '$dest'. Move it outside mods before installing."
+        return
+    }
+    throw "Existing NodeRewind folder at '$dest'. Move it outside mods before installation."
+}
 if ($PSCmdlet.ShouldProcess($dest,'Install NodeRewind')) {
     [IO.Directory]::CreateDirectory($mods) | Out-Null
     $staging = Join-Path $mods ("NR-" + [guid]::NewGuid().ToString("N"))

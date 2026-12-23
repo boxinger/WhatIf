@@ -1,4 +1,4 @@
-# NodeRewind · 节点回溯 0.4.0
+# NodeRewind · 节点回溯 0.4.1
 
 Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports single-player and multiplayer. In multiplayer, everyone needs the same version. No QuickSL, BaseLib or separate server is required.
 
@@ -10,9 +10,9 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 
 ## Install and use / 安装与使用
 
-1. Close the game. When upgrading, move the old NodeRewind folder outside mods. Extract NodeRewind-0.4.0.zip into mods. Confirm that mods/NodeRewind contains NodeRewind.dll and NodeRewind.json directly. Disable other reload mods during testing.
+1. Close the game. When upgrading, move the old NodeRewind folder outside mods. Extract NodeRewind-0.4.1.zip into mods. Confirm that mods/NodeRewind contains NodeRewind.dll and NodeRewind.json directly. Disable other reload mods during testing.
 
-   退出游戏。升级时先把原有 NodeRewind 文件夹移出 mods，再把 NodeRewind-0.4.0.zip 解压到 mods。确认 mods/NodeRewind 下直接放着 NodeRewind.dll 和 NodeRewind.json。测试时请停用其他读档类 Mod。
+   退出游戏。升级时先把原有 NodeRewind 文件夹移出 mods，再把 NodeRewind-0.4.1.zip 解压到 mods。确认 mods/NodeRewind 下直接放着 NodeRewind.dll 和 NodeRewind.json。测试时请停用其他读档类 Mod。
 
 2. Start or continue a standard run with saving enabled. Once a checkpoint exists, you can request a rewind from an unfinished room, including during combat. Finish any active targeting first. The solo player or host opens **Esc → Rewind to Node**. Green nodes have checkpoints. Brackets mark the current node. Select a node and a save phase. The mod can only offer checkpoints it recorded.
 
@@ -32,9 +32,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-The archive format is unchanged from v0.3.0. Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.4.0 on every machine before playing together.
+The archive format is unchanged from v0.3.0. Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.4.1 on every machine before playing together.
 
-沿用 v0.3.0 归档格式。历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.4.0。
+沿用 v0.3.0 归档格式。历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.4.1。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -80,15 +80,29 @@ If recovery fails, close the game and copy the entire archive elsewhere before a
 
 ## Build and test / 构建和测试
 
-Use PowerShell from the project root. The offline script uses the Roslyn compiler from SDK 8 or later and the game's own .NET 9 runtime. The SDK-style project is for IDE use with SDK 9 or later. For a different Steam location, pass -GameDir to both scripts.
+The release ZIP only needs extraction. To build from source, use PowerShell with .NET SDK 8 or later and the Windows Steam game installed. Both scripts use the same lookup order — the explicit `-GameDir` argument, the `STS2_GAME_DIR` environment variable, then Steam's registered libraries. Relative paths use the caller's working directory. Project files and output are located relative to the scripts.
 
-在项目根目录使用 PowerShell。离线脚本使用 SDK 8 或更高版本内的 Roslyn 编译器与游戏自带的 .NET 9 运行时。IDE 使用的项目文件需要 SDK 9 或更高版本。Steam 路径不同时，为两个脚本指定 -GameDir。
+发布包只需解压。源码构建需要 PowerShell、.NET SDK 8 或更高版本，以及已安装的 Windows Steam 游戏。两个脚本依次使用显式传入的 `-GameDir`、环境变量 `STS2_GAME_DIR` 和 Steam 登记的游戏库。相对路径以调用脚本时所在的目录为准，项目文件和输出目录根据脚本位置确定。
 
 ```powershell
 .\build.ps1 -Test -Pack
 .\install.ps1 -WhatIf
 .\install.ps1
 ```
+
+If automatic discovery finds no game or more than one installation, select the folder containing `release_info.json`. The example below configures the current PowerShell session. To override it for just one command, pass `-GameDir` to that script. An invalid override stops the operation.
+
+若无法自动定位或存在多份安装，请指定含有 `release_info.json` 的游戏根目录。下例只配置当前 PowerShell 会话。单次调用也可用 `-GameDir` 指定目录。显式路径无效时，脚本会停止。
+
+```powershell
+$env:STS2_GAME_DIR = Read-Host 'Slay the Spire 2 game folder'
+.\build.ps1 -Test -Pack
+.\install.ps1 -WhatIf
+```
+
+The IDE project requires SDK 9 or later. Start your IDE with `STS2_GAME_DIR` set, or use `dotnet build -p:GameDir="$env:STS2_GAME_DIR"`. Steam discovery runs in the PowerShell scripts only.
+
+直接使用 IDE 项目需要 SDK 9 或更高版本。启动 IDE 前请设置 `STS2_GAME_DIR`，或运行 `dotnet build -p:GameDir="$env:STS2_GAME_DIR"`。只有 PowerShell 脚本会自动查找 Steam 游戏库。
 
 The installer refuses to overwrite an existing NodeRewind folder. The ZIP includes only the manifest and DLL. Check %APPDATA%\SlayTheSpire2\logs\godot.log for [NodeRewind].
 
