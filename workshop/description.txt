@@ -1,0 +1,28 @@
+[i]What if I'd stopped to rest instead of taking on that elite?[/i]
+[i]如果当时不挑战精英，而是去休息就好了。[/i]
+
+WhatIf saves a checkpoint whenever the game saves your run. Go back to a fork in the map and try the other path, on your own or with friends.
+每次游戏成功存档，WhatIf 都会创建一个检查点。无论是独自爬塔，还是和朋友联机，都可以回到岔路口，试试当时没选的那条路。
+
+[h2]Rewind to a node / 节点回溯[/h2]
+Open [b]Esc → Rewind to Node[/b] and pick a green node in this act or an earlier one. If both checkpoints exist, choose whether to return to the start or the end of the room.
+按 [b]Esc → 节点回溯[/b]，选择本章或之前章节的绿色节点。如果同一房间有两个检查点，你可以回到刚进门时，也可以回到完成房间后。
+
+In combat, finish any pending choices and rewind on your turn. You can leave without finishing the fight. Unsaved turns will be lost.
+战斗中也能回溯。轮到你行动时，先完成手上的选择，就可以回溯，无需打完这场战斗。未保存的回合进度会丢失。
+
+[h2]Solo and multiplayer / 单人与联机[/h2]
+In solo play, confirm to rewind. In multiplayer, the host keeps the checkpoints and starts the vote. Everyone must agree within 30 seconds. A rejection, disconnect or timeout cancels the vote.
+单人游戏中确认即可回溯。联机时由房主保存检查点并发起投票，30 秒内全员同意才能回溯。有人拒绝、掉线或投票超时，申请就会取消。
+
+[h2]Before you play / 使用前请注意[/h2]
+[b]Slay the Spire 2 v0.115.0 · Windows x64 · Steam[/b]
+All players need the same version of WhatIf. If you installed it manually, move the old WhatIf folder out of mods before subscribing.
+联机玩家需要安装相同版本的 WhatIf。如果之前手动安装过，请在订阅前把旧的 WhatIf 文件夹移出 mods 目录。
+
+[b]Back up important saves. Rewinding can replace your active save.[/b]
+[b]请先备份重要存档。回溯可能会覆盖当前存档。[/b]
+
+Developed by boxing. All code was written using AI.
+开发者 boxing，全部代码均使用 AI 编写。
+[url=https://github.com/boxinger/WhatIf]Source code / 源代码[/url] · MITNC-1.0

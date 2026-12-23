@@ -9,3 +9,10 @@ out/
 *.dll
 *.pck
 *.zip
+
+# Personal scripts and machine-specific tool paths
+/.local/
+
+# Generated Steam Workshop payload and local review state
+/workshop/content/
+/workshop/uploaded_content.txt

@@ -36,12 +36,32 @@ if ($Test) {
     if ($LASTEXITCODE) { throw 'Test failure' }
 }
 if ($Pack) {
+    $packageFiles = 'WhatIf.dll','WhatIf.json','LICENSE'
     $ship = @(Get-ChildItem -LiteralPath $stage -Force)
-    if ($ship.Count -ne 3 -or ($ship | Where-Object { $_.Name -notin 'WhatIf.dll','WhatIf.json','LICENSE' })) {
+    if ($ship.Count -ne $packageFiles.Count -or ($ship | Where-Object {
+        $_.PSIsContainer -or $_.Name -cnotin $packageFiles -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    })) {
         throw 'Unexpected files in package staging directory'
     }
-    $version = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).version
+
+    # Steam uploads the entire content folder. Never ship or delete unrelated files.
+    $workshop = Join-Path $PSScriptRoot 'workshop'
+    $content = Join-Path $workshop 'content'
+    foreach ($dir in $workshop, $content) {
+        $folder = [IO.Directory]::CreateDirectory($dir)
+        if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Workshop directory must not be a link: $dir"
+        }
+    }
+    foreach ($item in Get-ChildItem -LiteralPath $content -Force) {
+        if ($item.PSIsContainer -or $item.Name -cnotin $packageFiles -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Unexpected Workshop content. Move it outside the upload folder: $($item.FullName)"
+        }
+    }
+    $version = (Get-Content -Raw -Encoding UTF8 -LiteralPath $manifest | ConvertFrom-Json).version
     Compress-Archive -LiteralPath $stage -DestinationPath (Join-Path $output "WhatIf-$version.zip") -Force
+    Copy-Item -LiteralPath $ship.FullName -Destination $content -Force
+    Write-Host "Prepared Steam Workshop files in $content"
 }
 Write-Host "Built WhatIf for $($release.version) in $stage"
 
