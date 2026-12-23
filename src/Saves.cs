@@ -4,7 +4,7 @@ using System.Threading;
 using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal static class Saves
 {
@@ -92,9 +92,8 @@ internal static class Saves
     {
         // Solo's network ID is always 1. Use the platform account that owns the native profile.
         var owner = Solo ? PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform) : RunManager.Instance.NetService.NetId;
-        var baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NodeRewind");
-        var root = Archive.Root(baseDir, Solo, owner, SaveManager.Instance.CurrentProfileId);
-        return new Archive(root, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
+        return Archive.OpenProfile(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Solo, owner, SaveManager.Instance.CurrentProfileId, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
     }
 
     [HarmonyPatch(typeof(NGame), "StartRun")]

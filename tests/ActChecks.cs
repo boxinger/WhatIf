@@ -8,7 +8,7 @@ using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Runs.History;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
-using NodeRewind;
+using WhatIf;
 using static Checks;
 
 static class ActChecks
@@ -85,7 +85,7 @@ static class ActChecks
 
         var root=Path.Combine(folder,"acts");
         void Fail(Exception e) => throw e;
-        var store = new Archive(root,"one",true,Fail);
+        var store = new Archive(root,"one",false,Fail);
         var snap = new Snapshot("one",22,"v0.115.0",0,2,2,1,"Monster","Entry",60,600);
         var first=store.Append(snap,System.Text.Encoding.UTF8.GetBytes(json));
         var after=store.Append(snap with {Phase="After"},new byte[]{2});

@@ -6,7 +6,7 @@ using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Platform;
 using MegaCrit.Sts2.Core.Saves.Managers;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 // Installed only for the synchronous CleanUp call. A real disconnect, peer
 // departure or transport failure still propagates through the underlying service.

@@ -1,9 +1,9 @@
 {
-  "id": "NodeRewind",
-  "name": "NodeRewind",
-  "author": "NodeRewind",
+  "id": "WhatIf",
+  "name": "WhatIf",
+  "author": "boxing",
   "description": "Single-player checkpoints and unanimous multiplayer rewinds. 单人节点回溯与多人全员投票回溯。",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "has_dll": true,
   "has_pck": false,
   "min_game_version": "0.115.0",

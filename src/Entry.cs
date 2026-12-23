@@ -12,21 +12,32 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Logging;
 
 #if OFFLINE
-[assembly: System.Reflection.AssemblyVersion("0.4.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyTitle(WhatIf.Entry.DisplayName)]
+[assembly: System.Reflection.AssemblyCompany("boxing")]
+[assembly: System.Reflection.AssemblyProduct(WhatIf.Entry.DisplayName)]
 #endif
 
-namespace NodeRewind;
+namespace WhatIf;
 
 [ModInitializer(nameof(Initialize))]
 public static class Entry
 {
+    internal const string DisplayName = "WhatIf";
     private static bool loaded;
     public static void Initialize()
     {
         if (loaded) return;
-        var harmony = new Harmony("NodeRewind");
+        var harmony = new Harmony("WhatIf");
         try
         {
+            if (AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "NodeRewind") ||
+                File.Exists(Path.Combine(Path.GetDirectoryName(typeof(Entry).Assembly.Location) ?? "",
+                    "..", "NodeRewind", "NodeRewind.json")))
+            {
+                Info("Old NodeRewind installation detected. Move it outside mods and restart to enable WhatIf.");
+                return;
+            }
             var location = Path.GetDirectoryName(typeof(RunManager).Assembly.Location);
             if (string.IsNullOrEmpty(location)) throw new IOException("Unknown game directory");
             using var release = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(
@@ -38,7 +49,7 @@ public static class Entry
             }
             harmony.PatchAll(typeof(Entry).Assembly);
             loaded = true;
-            Info("Loaded 0.4.1");
+            Info($"Loaded {typeof(Entry).Assembly.GetName().Version?.ToString(3)}");
         }
         catch (Exception ex)
         {
@@ -47,6 +58,6 @@ public static class Entry
         }
     }
 
-    internal static void Info(string text) => Log.Info("[NodeRewind] " + text);
-    internal static void Error(Exception ex) => Log.Error("[NodeRewind] " + ex);
+    internal static void Info(string text) => Log.Info($"[{DisplayName}] " + text);
+    internal static void Error(Exception ex) => Log.Error($"[{DisplayName}] " + ex);
 }

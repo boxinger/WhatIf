@@ -1,4 +1,4 @@
-namespace NodeRewind;
+namespace WhatIf;
 
 // A request is reversible. No task, queue or combat is cancelled while waiting.
 internal enum Readiness { Invalid, Waiting, Ready }

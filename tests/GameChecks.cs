@@ -34,7 +34,22 @@ static class GameChecks
     {
         Console.WriteLine($"Smoke testing the compiled DLL on {Environment.Version}");
         var assembly = Assembly.LoadFrom(path);
-        var patches = new Harmony("NodeRewind.offline-tests");
+        using var manifest = System.Text.Json.JsonDocument.Parse(
+            System.IO.File.ReadAllBytes(System.IO.Path.ChangeExtension(path, ".json")));
+        var mod = manifest.RootElement;
+        Check(mod.GetProperty("name").GetString() == "WhatIf" &&
+            assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product == "WhatIf",
+            "WhatIf display name matches the packaged product");
+        Check(mod.GetProperty("id").GetString() == "WhatIf" && assembly.GetName().Name == "WhatIf",
+            "mod ID and assembly use the WhatIf identity");
+        Check(mod.GetProperty("version").GetString() == assembly.GetName().Version?.ToString(3),
+            "manifest and DLL versions agree");
+        Check(assembly.GetType("WhatIf.Entry") != null &&
+            System.IO.Path.GetFileName(path) == "WhatIf.dll" &&
+            mod.GetProperty("author").GetString() == "boxing" &&
+            assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company == "boxing",
+            "WhatIf entry point, DLL and author credit");
+        var patches = new Harmony("WhatIf.offline-tests");
         try
         {
             patches.PatchAll(assembly);
@@ -50,7 +65,7 @@ static class GameChecks
         finally { patches.UnpatchAll(patches.Id); }
         Check(!patches.GetPatchedMethods().Any(), "test patches removed");
 
-        var saves = assembly.GetType("NodeRewind.Saves",true)!;
+        var saves = assembly.GetType("WhatIf.Saves",true)!;
         var slot = AccessTools.Method(saves,"MatchesSlot").CreateDelegate<Func<NetGameType?,bool,bool>>();
         var file = AccessTools.Method(saves,"MatchesFile").CreateDelegate<Func<string,bool,bool>>();
         Check(slot(NetGameType.Singleplayer,false) && !slot(NetGameType.Singleplayer,true),"solo only observes local solo writes");
@@ -59,7 +74,7 @@ static class GameChecks
             "disconnected, client and replay roles cannot archive");
         var service = DispatchProxy.Create<INetGameService,FakeService>();
         var original = (FakeService)service;
-        var proxyType = assembly.GetType("NodeRewind.KeepSession",true)!;
+        var proxyType = assembly.GetType("WhatIf.KeepSession",true)!;
         for (int i=0; i<10; i++)
         {
             var proxy = (INetGameService)Activator.CreateInstance(proxyType,service)!;
@@ -70,7 +85,7 @@ static class GameChecks
         Check(original.Disconnects==0 && original.Updates==10,"proxy forwards identity and updates while suppressing cleanup disconnects");
         service.Disconnect(NetError.Quit,true);
         Check(original.Disconnects==1,"real disconnect remains available");
-        var type = assembly.GetType("NodeRewind.RewindMessage",true)!;
+        var type = assembly.GetType("WhatIf.RewindMessage",true)!;
         var f = BindingFlags.Instance|BindingFlags.NonPublic;
         // Seed only this process's type registry. No running game or real profiles.
         MegaCrit.Sts2.Core.Modding.AssemblyInfo.Init();
@@ -106,10 +121,10 @@ static class GameChecks
                 store.SaveRun(sample,true).GetAwaiter().GetResult();
                 var mp = RunSaveManager.GetRunSavePath(1,RunSaveManager.multiplayerRunSaveFileName,null);
                 var json = m.ReadFile(mp);
-                var decode = assembly.GetType("NodeRewind.Saves")!.GetMethod("Decode",BindingFlags.Static|BindingFlags.NonPublic)!;
+                var decode = assembly.GetType("WhatIf.Saves")!.GetMethod("Decode",BindingFlags.Static|BindingFlags.NonPublic)!;
                 var copy = (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(json!)})!;
                 Check(completed==1 && copy.StartTime==12345 && copy.VisitedMapCoords.Single().row==3,
-                    "native save -> in-memory file -> NodeRewind decode");
+                    "native save -> in-memory file -> WhatIf decode");
                 var solo = RunSaveManager.GetRunSavePath(1,RunSaveManager.runSaveFileName,null);
                 Check(file(solo,false) && !file(solo,true) && file(mp,true) && !file(mp,false) &&
                     !file(solo+".backup",false), "native filename filter separates modes and ignores backups");

@@ -3,7 +3,11 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
+    <Product>WhatIf</Product>
+    <Authors>boxing</Authors>
+    <Company>boxing</Company>
+    <AssemblyTitle>WhatIf</AssemblyTitle>
     <GameDir Condition="'$(GameDir)'==''">$(STS2_GAME_DIR)</GameDir>
     <GameBin Condition="'$(GameDir)' != ''">$(GameDir)\data_sts2_windows_x86_64</GameBin>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -19,6 +23,6 @@
     <Reference Include="sts2" HintPath="$(GameBin)\sts2.dll" Private="false"/>
     <Reference Include="GodotSharp" HintPath="$(GameBin)\GodotSharp.dll" Private="false"/>
     <Reference Include="0Harmony" HintPath="$(GameBin)\0Harmony.dll" Private="false"/>
-    <None Update="NodeRewind.json" CopyToOutputDirectory="PreserveNewest"/>
+    <None Update="WhatIf.json" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

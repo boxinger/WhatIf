@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs.History;
 using MegaCrit.Sts2.Core.Saves;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal static class ActHistory
 {

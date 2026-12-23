@@ -1,4 +1,12 @@
-# NodeRewind · 节点回溯 0.4.1
+# WhatIf
+
+Developed by **boxing** · 开发者 **boxing**
+
+*What if I’d taken the other path?* Return to a saved map node and try a different choice, solo or with your group’s unanimous approval.
+
+*如果当时选了另一条路呢？* 回到已保存的地图节点，试试另一种选择。单人可直接回溯，联机时需全员同意。
+
+## 0.5.0 · 节点回溯
 
 Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports single-player and multiplayer. In multiplayer, everyone needs the same version. No QuickSL, BaseLib or separate server is required.
 
@@ -8,11 +16,19 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 
 **请先用独立测试存档。** 确认回溯后，游戏可能改写当前模式的活动存档，请另行备份重要存档。离线检查覆盖 Harmony 补丁、内存中的原版存档读写、模式隔离、归档完整性、投票和网络序列化。场景切换、奖励恢复、实际联机、云同步和故障恢复仍需实机验证。
 
+**Upgrading from NodeRewind or WhatIf 0.4.x** — Version 0.5.0 uses `WhatIf` as its mod ID. Move `mods/NodeRewind` outside the game's mods folder before installing. Enable WhatIf in the game and restart if prompted. Everyone in a multiplayer session must upgrade together.
+
+**从 NodeRewind 或 WhatIf 0.4.x 升级** — 0.5.0 起，模组 ID 为 `WhatIf`。安装前把 `mods/NodeRewind` 整个移到游戏的 mods 目录之外。在游戏中启用 WhatIf，并按提示重启。联机前请全员一起升级。
+
+To keep a previous run, **continue it before starting a new one**. When there is no WhatIf index for that mode, account and profile, WhatIf imports the matching run from `%LOCALAPPDATA%\NodeRewind`. It checks ownership and file digests, copies checkpoints and recovery data, then publishes the new index. A committed new run also cleans verified older archives in the legacy location for that slot. Keep a separate backup if you want to retain them.
+
+如需保留旧局，请**先续局再开新局**。同一模式、账号和存档槽还没有 WhatIf 索引时，WhatIf 从 `%LOCALAPPDATA%\NodeRewind` 导入与续局匹配的归档。核对归属标记和文件摘要，复制检查点与恢复备份后，才写入新索引。新局成功建立首个检查点后，也会清理该存档槽下通过归属校验的旧版归档。如需长期保留，请另行备份。
+
 ## Install and use / 安装与使用
 
-1. Close the game. When upgrading, move the old NodeRewind folder outside mods. Extract NodeRewind-0.4.1.zip into mods. Confirm that mods/NodeRewind contains NodeRewind.dll and NodeRewind.json directly. Disable other reload mods during testing.
+1. Close the game. When upgrading, move the old WhatIf folder outside mods. Extract WhatIf-0.5.0.zip into mods. Confirm that mods/WhatIf contains WhatIf.dll and WhatIf.json directly. Disable other reload mods during testing.
 
-   退出游戏。升级时先把原有 NodeRewind 文件夹移出 mods，再把 NodeRewind-0.4.1.zip 解压到 mods。确认 mods/NodeRewind 下直接放着 NodeRewind.dll 和 NodeRewind.json。测试时请停用其他读档类 Mod。
+   退出游戏。升级时先把原有 WhatIf 文件夹移出 mods，再把 WhatIf-0.5.0.zip 解压到 mods。确认 mods/WhatIf 下直接放着 WhatIf.dll 和 WhatIf.json。测试时请停用其他读档类 Mod。
 
 2. Start or continue a standard run with saving enabled. Once a checkpoint exists, you can request a rewind from an unfinished room, including during combat. Finish any active targeting first. The solo player or host opens **Esc → Rewind to Node**. Green nodes have checkpoints. Brackets mark the current node. Select a node and a save phase. The mod can only offer checkpoints it recorded.
 
@@ -32,9 +48,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-The archive format is unchanged from v0.3.0. Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.4.1 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.5.0 on every machine before playing together.
 
-沿用 v0.3.0 归档格式。历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.4.1。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.5.0。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -46,9 +62,9 @@ Preparation waits up to 30 seconds for two consecutive idle frames. In combat, w
 
 准备阶段最多等待 30 秒，需要连续两帧没有待处理动作。战斗中还要等到玩家回合。切换场景、选择目标、即将进入死亡结算和终局画面期间无法申请。如果某个效果需要手动选择，请取消等待、完成选择再重试。多人投票有独立的 30 秒计时。投票界面会拦截游戏快捷键，已开始的效果仍可继续结算。
 
-If recovery is needed, check the save before starting a new run. To uninstall, close the game and move only the NodeRewind folder outside mods.
+If recovery is needed, check the save before starting a new run. To uninstall, close the game and move only the WhatIf folder outside mods.
 
-需要恢复存档时，先检查恢复结果再开新局。卸载时退出游戏，仅将 NodeRewind 文件夹移出 mods。
+需要恢复存档时，先检查恢复结果再开新局。卸载时退出游戏，仅将 WhatIf 文件夹移出 mods。
 
 ## Checkpoints / 检查点
 
@@ -57,26 +73,30 @@ The solo player or host archives complete native saves locally. You can select r
 单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
 ```text
-%LOCALAPPDATA%\NodeRewind\singleplayer\<account-id>\<profile-id>\
-%LOCALAPPDATA%\NodeRewind\<host-id>\<profile-id>\
+%LOCALAPPDATA%\WhatIf\singleplayer\<account-id>\<profile-id>\
+%LOCALAPPDATA%\WhatIf\<host-id>\<profile-id>\
 
 Both layouts / 两种模式的目录结构
   current.json
   <run-id>\
-    .noderewind
+    .whatif
     <checkpoint-id>.json
-    <checkpoint-id>.nr
-    recovery.nr
+    <checkpoint-id>.snapshot
+    recovery.snapshot
     recovery.sha256
 ```
 
-Cleanup is scoped to the same mode, account and profile. It requires successful entry into a new run and a verified native checkpoint. Solo and hosted histories never prune each other. Continuing, reloading, leaving a lobby or joining another host does not delete history. If identity or ownership is unclear, an older archive may be retained.
+After the host enters a new run and its first checkpoint has been written, verified and indexed, WhatIf scans the same mode, account and profile for **all** older marked runs. This includes archives left behind by a crash or a missing or corrupt previous index. Solo and hosted histories are separate. Creating a lobby, continuing, reloading, rewinding or visiting another node never starts a new sweep.
 
-清理范围限定为同一模式、账号和存档槽。只有成功进入新局且首个检查点验证通过才会清理。单人新局和多人新局不会互相清理历史。续局、读档、退出大厅、加入其他房主都不会触发删除。身份或归属不明确时可能保留旧目录。
+房主成功进入新局，且首个检查点写入、校验和索引更新均成功后，WhatIf 会扫描同一模式、账号和存档槽下的**所有**旧局归档。即使上次崩溃或旧索引丢失、损坏，也能识别带有有效归属标记的旧局。单人和多人历史相互独立。创建大厅、续局、读档、回溯或进入下一节点都不会发起新的全量清理。
 
-If recovery fails, close the game and copy the entire archive elsewhere before attempting repair. recovery.nr contains the latest recovery JSON serialized by the game. Its companion is a binary SHA-256 digest. The mod uses the native backend for active saves. Never blindly overwrite another profile or a newer cloud save.
+The sweep removes recognized checkpoint files, recovery backups and temporary files from interrupted writes. Locked files are logged and retried after later successful checkpoints in that session. The next confirmed new run scans again even after a restart. Unknown files, links and directories without a valid ownership marker are left untouched. Do not store personal files in the cache.
 
-恢复失败时请退出游戏，先将整个归档复制到其他位置，再尝试修复。recovery.nr 是游戏原生序列化的恢复 JSON，旁边的文件为二进制 SHA-256 摘要。活动存档仍由原版后端处理。请勿盲目替换其他存档槽或更新的云存档。
+清理范围包括可识别的检查点、恢复备份和写入中断遗留的临时文件。文件被占用时会记录日志，在本次游戏会话后续检查点写入成功后重试。即使程序重启，下一次成功开新局也会再次扫描。未知文件、链接和缺少有效归属标记的目录会保留。请勿将个人文件放入缓存目录。
+
+If recovery fails, close the game and copy the entire archive elsewhere before attempting repair. recovery.snapshot contains the latest recovery JSON serialized by the game. Its companion is a binary SHA-256 digest. The mod uses the native backend for active saves. Never blindly overwrite another profile or a newer cloud save.
+
+恢复失败时请退出游戏，先将整个归档复制到其他位置，再尝试修复。recovery.snapshot 是游戏原生序列化的恢复 JSON，旁边的文件为二进制 SHA-256 摘要。活动存档仍由原版后端处理。请勿盲目替换其他存档槽或更新的云存档。
 
 ## Build and test / 构建和测试
 
@@ -104,9 +124,13 @@ The IDE project requires SDK 9 or later. Start your IDE with `STS2_GAME_DIR` set
 
 直接使用 IDE 项目需要 SDK 9 或更高版本。启动 IDE 前请设置 `STS2_GAME_DIR`，或运行 `dotnet build -p:GameDir="$env:STS2_GAME_DIR"`。只有 PowerShell 脚本会自动查找 Steam 游戏库。
 
-The installer refuses to overwrite an existing NodeRewind folder. The ZIP includes only the manifest and DLL. Check %APPDATA%\SlayTheSpire2\logs\godot.log for [NodeRewind].
+`-WhatIf` previews the installation. Run `.\install.ps1` without it to install the mod.
 
-安装程序遇到已存在的 NodeRewind 文件夹会停止。安装包只包含清单和 DLL。在 %APPDATA%\SlayTheSpire2\logs\godot.log 中搜索 [NodeRewind] 查看日志。
+`-WhatIf` 是 PowerShell 的安装预演参数。要实际安装模组，请运行 `.\install.ps1`。
+
+The installer stops if it finds either WhatIf or NodeRewind in the mods folder. The ZIP includes only the manifest and DLL. Check %APPDATA%\SlayTheSpire2\logs\godot.log for [WhatIf].
+
+安装脚本若在 mods 目录发现 WhatIf 或 NodeRewind 文件夹会停止。安装包只包含清单和 DLL。在 %APPDATA%\SlayTheSpire2\logs\godot.log 中搜索 [WhatIf] 查看日志。
 
 ## Implementation / 实现说明
 
@@ -114,7 +138,9 @@ The installer refuses to overwrite an existing NodeRewind folder. The ZIP includ
 |---|---|
 | src/Entry.cs | Version guard and Harmony startup / 版本检查与补丁加载 |
 | src/Saves.cs | Run identity, async save observation / 游戏局识别及异步存档监听 |
-| src/Core/Archive.cs | Immutable payloads, branch pointer, ownership checks / 快照、分支、清理 |
+| src/Core/Archive.cs | Immutable payloads, branch pointer, ownership checks / 快照、分支、归属检查 |
+| src/Core/Archive.Migration.cs | Verified import of matching legacy runs / 旧版归档匹配、验证及迁移 |
+| src/Core/Archive.Cleanup.cs | Old run discovery and cleanup retries / 旧局扫描与清理重试 |
 | src/Core/ActHistory.cs | Saved maps, route validation and layout comparison / 历史地图、路线校验与布局比对 |
 | src/Core/RewindGate.cs | Action and combat readiness, cancellation and timeout / 动作和战斗状态检查、取消与超时 |
 | src/Core/Consensus.cs | Per-request acknowledgement ledger / 分阶段确认 |

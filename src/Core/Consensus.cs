@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal enum Step : byte { Vote, Transfer, Detached, Setup, Loaded, Complete, Cancelled }
 

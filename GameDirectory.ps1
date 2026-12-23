@@ -1,5 +1,5 @@
 # Shared by build.ps1 and install.ps1. Registry and Steam metadata are read-only.
-function Get-NodeRewindSteamRoots {
+function Get-WhatIfSteamRoots {
     $locations = @(
         @{ Hive = [Microsoft.Win32.Registry]::CurrentUser; Key = 'Software\Valve\Steam'; Value = 'SteamPath' }
         @{ Hive = [Microsoft.Win32.Registry]::LocalMachine; Key = 'SOFTWARE\WOW6432Node\Valve\Steam'; Value = 'InstallPath' }
@@ -18,7 +18,7 @@ function Get-NodeRewindSteamRoots {
     }
 }
 
-function Get-NodeRewindLibraries([string[]]$SteamRoots) {
+function Get-WhatIfLibraries([string[]]$SteamRoots) {
     foreach ($root in $SteamRoots) {
         if (![IO.Directory]::Exists($root)) { continue }
         $root
@@ -34,24 +34,24 @@ function Get-NodeRewindLibraries([string[]]$SteamRoots) {
     }
 }
 
-function Test-NodeRewindGameFolder([string]$Folder) {
+function Test-WhatIfGameFolder([string]$Folder) {
     return [IO.File]::Exists([IO.Path]::Combine($Folder, 'release_info.json')) -and
         [IO.File]::Exists([IO.Path]::Combine($Folder, 'data_sts2_windows_x86_64', 'sts2.dll'))
 }
 
-function Resolve-NodeRewindGameDir([string]$GameDir, [string[]]$SteamRoots) {
+function Resolve-WhatIfGameDir([string]$GameDir, [string[]]$SteamRoots) {
     if ([string]::IsNullOrWhiteSpace($GameDir)) { $GameDir = $env:STS2_GAME_DIR }
     if (![string]::IsNullOrWhiteSpace($GameDir)) {
         # Resolve relative overrides from the caller's working directory.
         $folder = (Resolve-Path -LiteralPath $GameDir -ErrorAction Stop).ProviderPath
-        if (!(Test-NodeRewindGameFolder $folder)) {
+        if (!(Test-WhatIfGameFolder $folder)) {
             throw "Invalid game directory '$GameDir'. Expected release_info.json and data_sts2_windows_x86_64\sts2.dll."
         }
         return $folder
     }
 
-    if (!$PSBoundParameters.ContainsKey('SteamRoots')) { $SteamRoots = @(Get-NodeRewindSteamRoots) }
-    $found = foreach ($library in Get-NodeRewindLibraries $SteamRoots) {
+    if (!$PSBoundParameters.ContainsKey('SteamRoots')) { $SteamRoots = @(Get-WhatIfSteamRoots) }
+    $found = foreach ($library in Get-WhatIfLibraries $SteamRoots) {
         $apps = [IO.Path]::Combine($library, 'steamapps')
         $manifest = [IO.Path]::Combine($apps, 'appmanifest_2868840.acf')
         if (![IO.File]::Exists($manifest)) { continue }
@@ -60,7 +60,7 @@ function Resolve-NodeRewindGameDir([string]$GameDir, [string[]]$SteamRoots) {
                 $name = $Matches[1]
                 if ($name -in '.', '..' -or $name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) { break }
                 $folder = [IO.Path]::Combine($apps, 'common', $name)
-                if (Test-NodeRewindGameFolder $folder) { [IO.Path]::GetFullPath($folder) }
+                if (Test-WhatIfGameFolder $folder) { [IO.Path]::GetFullPath($folder) }
                 break
             }
         }

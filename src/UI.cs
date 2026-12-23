@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.PauseMenu;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.addons.mega_text;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal static class UI
 {
@@ -31,7 +31,7 @@ internal static class UI
             {
                 if (!Saves.CanManage) return;
                 var panel = __instance.GetNode<Control>("%ButtonContainer");
-                if (panel.HasNode("NodeRewind")) return;
+                if (panel.HasNode("WhatIf")) return;
                 var resume = panel.GetNode<NPauseMenuButton>("Resume");
                 // No signal connections are copied from Resume.
                 var duplicate = resume.Duplicate((int)Node.DuplicateFlags.Scripts);
@@ -39,11 +39,11 @@ internal static class UI
                 {
                     duplicate?.QueueFree();
                     var fallback = Btn(panel,T("Rewind to Node","节点回溯"),OpenMap);
-                    fallback.Name = "NodeRewind";
+                    fallback.Name = "WhatIf";
                     panel.MoveChild(fallback,resume.GetIndex()+1);
                     return;
                 }
-                button.Name = "NodeRewind";
+                button.Name = "WhatIf";
                 panel.AddChild(button);
                 panel.MoveChild(button,resume.GetIndex()+1);
                 var label = button.GetNode<MegaLabel>("Label");
@@ -122,7 +122,7 @@ internal static class UI
         return style;
     }
 
-    private static VBoxContainer Window(string title,bool wide=false)
+    private static VBoxContainer Window(string? title=null,bool wide=false)
     {
         Close();
         var tree = (SceneTree)Engine.GetMainLoop();
@@ -138,7 +138,7 @@ internal static class UI
         panel.AddThemeStyleboxOverride("panel",Box(Ink,new Color("b89660"),22));
         var box = Add(panel,new VBoxContainer { CustomMinimumSize=new Vector2(wide?920:530,0) });
         box.AddThemeConstantOverride("separation",14);
-        LabelOf(box,title,28,Gold);
+        LabelOf(box,title == null ? Entry.DisplayName : $"{Entry.DisplayName} · {title}",28,Gold);
         Add(box,new HSeparator());
         return box;
     }
@@ -183,7 +183,7 @@ internal static class UI
 
     internal static void Notice(string text)
     {
-        var box = Window("NodeRewind");
+        var box = Window();
         LabelOf(box,text);
         escape = Close;
         Btn(box,T("Close","关闭"), Close).GrabFocus();

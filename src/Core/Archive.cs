@@ -5,7 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal record Snapshot(string Identity, int Schema, string Version, int Act, int Floor,
     int Col, int Row, string Room, string Phase, long Seconds, long SavedAt);
@@ -14,7 +14,7 @@ internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest);
 internal record RunIndex(Guid Run, string Identity, Guid? Head);
 
 // Only paths generated from trusted numeric IDs and GUIDs are ever written or removed.
-internal sealed class Archive
+internal sealed partial class Archive
 {
     // Keep the original hosted-run layout so upgrades retain existing history.
     internal static string Root(string baseDir, bool solo, ulong owner, int profile) =>
@@ -22,21 +22,28 @@ internal sealed class Archive
             owner.ToString(), profile.ToString());
 
     private readonly string root;
+    private readonly string? legacyRoot;
     private string Pointer => Path.Combine(root, "current.json");
     private string Folder(Guid id) => Path.Combine(root, id.ToString("N"));
     private string FileFor(Guid id, string ext) => Path.Combine(Folder(Index.Run), id.ToString("N") + ext);
     public RunIndex Index { get; private set; }
-    private const string Marker = ".noderewind";
+    private const string Marker = ".whatif";
     public const int MaxSize = 16 * 1024 * 1024;
+
+    private static void RejectDirectoryLinks(string path)
+    {
+        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
+            if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Unexpected directory link");
+    }
 
     private static void SafeDir(string path)
     {
+        RejectDirectoryLinks(path);
         Directory.CreateDirectory(path);
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Unexpected directory link");
     }
 
-    private static void Atomic(string path, byte[] data)
+    private static void Atomic(string path, byte[] data, bool overwrite = true)
     {
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -46,17 +53,24 @@ internal sealed class Archive
                 file.Write(data);
                 file.Flush(true);
             }
-            File.Move(temp, path, true);
+            File.Move(temp, path, overwrite);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null)
+    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null, string? legacyRoot = null)
     {
+        if (confirmedNew && first == null)
+            throw new InvalidDataException("A new run requires a first checkpoint");
         this.root = root;
+        this.legacyRoot = legacyRoot;
+        this.warn = warn;
         SafeDir(root);
+        if (!confirmedNew && legacyRoot != null && !File.Exists(Pointer))
+            ImportPreviousRun(legacyRoot, identity);
         RunIndex? old = null;
-        if (File.Exists(Pointer))
+        // New runs never depend on the previous pointer for discovery or deletion.
+        if (!confirmedNew && File.Exists(Pointer))
         {
             try { old = JsonSerializer.Deserialize<RunIndex>(File.ReadAllBytes(Pointer)); }
             catch (JsonException ex) { warn(ex); }
@@ -73,40 +87,22 @@ internal sealed class Archive
         Atomic(Path.Combine(folder, Marker), Index.Run.ToByteArray());
         if (first is { } initial) Append(initial.meta,initial.data);
         else Publish(Index);
-        if (confirmedNew && old != null)
+        if (confirmedNew)
         {
-            try { Prune(old.Run); }
-            catch (Exception ex) { warn(ex); }
+            scanPending = true;
+            CleanOldRuns();
         }
     }
 
-    private void VerifyOwner(Guid run)
+    private void VerifyOwner(Guid run) => VerifyOwner(Folder(run), run, Marker);
+
+    private static void VerifyOwner(string dir, Guid run, string markerName)
     {
-        var dir = Folder(run);
+        var marker = new FileInfo(Path.Combine(dir, markerName));
         if (!Directory.Exists(dir) || (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0 ||
-            !File.ReadAllBytes(Path.Combine(dir, Marker)).SequenceEqual(run.ToByteArray()))
-            throw new IOException("Archive ownership could not be verified");
-    }
-
-    private void Prune(Guid old)
-    {
-        if (old == Index.Run) return;
-        VerifyOwner(old);
-        var dir = Folder(old);
-        foreach (var file in Directory.EnumerateFiles(dir))
-        {
-            var name = Path.GetFileName(file);
-            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
-            if (name == "recovery.nr" || name == "recovery.sha256" ||
-                (Path.GetExtension(name) is ".nr" or ".json" &&
-                 Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "N", out _)))
-                File.Delete(file);
-        }
-        if (Directory.EnumerateFileSystemEntries(dir).All(p => Path.GetFileName(p) == Marker))
-        {
-            File.Delete(Path.Combine(dir, Marker));
-            Directory.Delete(dir, false);
-        }
+            !marker.Exists || (marker.Attributes & FileAttributes.ReparsePoint) != 0 || marker.Length != 16 ||
+            !File.ReadAllBytes(marker.FullName).SequenceEqual(run.ToByteArray()))
+            throw new InvalidDataException($"Archive ownership could not be verified for {run:N}");
     }
 
     private void Publish(RunIndex next)
@@ -121,9 +117,12 @@ internal sealed class Archive
             throw new InvalidDataException("Invalid run or payload");
         VerifyOwner(Index.Run);
         var point = new Checkpoint(Guid.NewGuid(), Index.Head, meta, Convert.ToHexString(SHA256.HashData(data)));
-        Atomic(FileFor(point.Id, ".nr"), data);
+        Atomic(FileFor(point.Id, ".snapshot"), data);
         Atomic(FileFor(point.Id, ".json"), JsonSerializer.SerializeToUtf8Bytes(point));
+        // Verify the first payload and metadata before replacing the previous pointer.
+        if (Index.Head == null) Read(point);
         Publish(Index with { Head = point.Id });
+        if (scanPending || retry.Count != 0) CleanOldRuns();
         return point;
     }
 
@@ -138,7 +137,7 @@ internal sealed class Archive
     {
         VerifyOwner(Index.Run);
         if (Get(point.Id) != point) throw new InvalidDataException("Changed checkpoint");
-        var path = FileFor(point.Id, ".nr");
+        var path = FileFor(point.Id, ".snapshot");
         if (new FileInfo(path).Length is 0 or > MaxSize) throw new InvalidDataException("Invalid size");
         var data = File.ReadAllBytes(path);
         if (Convert.ToHexString(SHA256.HashData(data)) != point.Digest)
@@ -189,7 +188,7 @@ internal sealed class Archive
     {
         VerifyOwner(Index.Run);
         if (data.Length is 0 or > MaxSize) throw new InvalidDataException("Invalid recovery save");
-        var path = Path.Combine(Folder(Index.Run), "recovery.nr");
+        var path = Path.Combine(Folder(Index.Run), "recovery.snapshot");
         Atomic(path, data);
         var hash = SHA256.HashData(data);
         if (!SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(hash))

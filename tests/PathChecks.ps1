@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 . (Join-Path $project 'GameDirectory.ps1')
 
-function Assert-NodeRewindPathError([scriptblock]$Action, [string]$Expected) {
+function Assert-WhatIfPathError([scriptblock]$Action, [string]$Expected) {
     try { & $Action | Out-Null }
     catch {
         if ($_.Exception.Message -like $Expected) { return }
@@ -12,7 +12,7 @@ function Assert-NodeRewindPathError([scriptblock]$Action, [string]$Expected) {
     throw "Expected path resolution failure: $Expected"
 }
 
-function New-NodeRewindTestGame([string]$Library) {
+function New-WhatIfTestGame([string]$Library) {
     $apps = Join-Path $Library 'steamapps'
     $folder = Join-Path $apps 'common\Test Game [1]'
     $bin = Join-Path $folder 'data_sts2_windows_x86_64'
@@ -24,7 +24,7 @@ function New-NodeRewindTestGame([string]$Library) {
 }
 
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-$root = Join-Path $temp ('NodeRewind-paths-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path $temp ('WhatIf-paths-' + [guid]::NewGuid().ToString('N'))
 $original = $env:STS2_GAME_DIR
 [void][IO.Directory]::CreateDirectory($root)
 Push-Location -LiteralPath $root
@@ -39,24 +39,24 @@ try {
         '"path"  "' + $item.Replace('\','\\') + '"'
     }
     [IO.File]::WriteAllLines((Join-Path $apps 'libraryfolders.vdf'),[string[]]$paths)
-    Assert-NodeRewindPathError { Resolve-NodeRewindGameDir -SteamRoots @($steam) } '*not found*'
-    $other = New-NodeRewindTestGame $library
-    if ((Resolve-NodeRewindGameDir -SteamRoots @($steam,$steam)) -ne $other) { throw 'Secondary library resolution' }
-    $primary = New-NodeRewindTestGame $steam
-    Assert-NodeRewindPathError { Resolve-NodeRewindGameDir -SteamRoots @($steam) } '*Multiple game installations*'
+    Assert-WhatIfPathError { Resolve-WhatIfGameDir -SteamRoots @($steam) } '*not found*'
+    $other = New-WhatIfTestGame $library
+    if ((Resolve-WhatIfGameDir -SteamRoots @($steam,$steam)) -ne $other) { throw 'Secondary library resolution' }
+    $primary = New-WhatIfTestGame $steam
+    Assert-WhatIfPathError { Resolve-WhatIfGameDir -SteamRoots @($steam) } '*Multiple game installations*'
     $env:STS2_GAME_DIR = $other
-    if ((Resolve-NodeRewindGameDir -SteamRoots @($steam)) -ne $other) { throw 'Environment override' }
-    if ((Resolve-NodeRewindGameDir -GameDir '.\Test Steam\steamapps\common\Test Game [1]') -ne $primary) {
+    if ((Resolve-WhatIfGameDir -SteamRoots @($steam)) -ne $other) { throw 'Environment override' }
+    if ((Resolve-WhatIfGameDir -GameDir '.\Test Steam\steamapps\common\Test Game [1]') -ne $primary) {
         throw 'Explicit relative override'
     }
-    Assert-NodeRewindPathError { Resolve-NodeRewindGameDir -GameDir $apps } '*Invalid game directory*'
+    Assert-WhatIfPathError { Resolve-WhatIfGameDir -GameDir $apps } '*Invalid game directory*'
     Write-Output 'PASS game directory discovery and overrides'
 }
 finally {
     $env:STS2_GAME_DIR = $original
     Pop-Location
     $actual = (Resolve-Path -LiteralPath $root).ProviderPath
-    if ($actual -eq $root -and (Split-Path -Leaf $actual) -match '^NodeRewind-paths-[a-f0-9]{32}$') {
+    if ($actual -eq $root -and (Split-Path -Leaf $actual) -match '^WhatIf-paths-[a-f0-9]{32}$') {
         Remove-Item -LiteralPath $actual -Recurse -Force
     }
 }

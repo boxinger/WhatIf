@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using System.Security.Cryptography;
 
-namespace NodeRewind;
+namespace WhatIf;
 
 internal enum Kind : byte { Offer, Ack, Progress, Prepare, Proceed, Abort }
 
