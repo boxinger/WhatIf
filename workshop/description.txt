@@ -20,6 +20,9 @@ In solo play, confirm to rewind. In multiplayer, the host keeps the checkpoints 
 All players need the same version of WhatIf. If you installed it manually, move the old WhatIf folder out of mods before subscribing.
 联机玩家需要安装相同版本的 WhatIf。如果之前手动安装过，请在订阅前把旧的 WhatIf 文件夹移出 mods 目录。
 
+WhatIf v0.6.0 uses ModStorage. You can continue your run, but checkpoints from v0.5.1 stay in the old folder and won't appear in the new version.
+WhatIf v0.6.0 改用 ModStorage。原版存档可以继续，v0.5.1 的检查点保留在旧目录，不会出现在新版回溯地图上。
+
 [b]Back up important saves. Rewinding can replace your active save.[/b]
 [b]请先备份重要存档。回溯可能会覆盖当前存档。[/b]
 

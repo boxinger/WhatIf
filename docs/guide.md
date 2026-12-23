@@ -32,9 +32,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.5.1 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.6.0 on every machine before playing together.
 
-历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.5.1。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.6.0。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -56,27 +56,35 @@ The solo player or host archives complete native saves locally. You can select r
 
 单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
-```text
-%LOCALAPPDATA%\WhatIf\singleplayer\<account-id>\<profile-id>\
-%LOCALAPPDATA%\WhatIf\<host-id>\<profile-id>\
+WhatIf v0.6.0 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
 
-Both layouts / 两种模式的目录结构
+WhatIf v0.6.0 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
+
+```text
+<slot>/
   current.json
-  <run-id>\
-    .whatif
-    <checkpoint-id>.json
-    <checkpoint-id>.snapshot
-    recovery.snapshot
-    recovery.sha256
+  <run>-owner
+  <run>-<checkpoint>.json
+  <run>-<checkpoint>.snapshot
+  <run>-recovery.snapshot
+  <run>-recovery.sha256
 ```
 
-After the host enters a new run and its first checkpoint has been written, verified and indexed, WhatIf scans the same mode, account and profile for **all** older marked runs. This includes archives left behind by a crash or a missing or corrupt previous index. Solo and hosted histories are separate. Creating a lobby, continuing, reloading, rewinding or visiting another node never starts a new sweep.
+A slot starts with `s` for solo or `m` for a hosted game, followed by the account and profile IDs in hexadecimal. Filenames use short keys to fit the game's 72-character limit. Metadata retains full GUIDs. If a write fails, WhatIf logs the error and never falls back to a global directory.
 
-房主成功进入新局，且首个检查点写入、校验和索引更新均成功后，WhatIf 会扫描同一模式、账号和存档槽下的**所有**旧局归档。即使上次崩溃或旧索引丢失、损坏，也能识别带有有效归属标记的旧局。单人和多人历史相互独立。创建大厅、续局、读档、回溯或进入下一节点都不会发起新的全量清理。
+存档槽名称以 `s`（单人）或 `m`（房主）开头，后接十六进制的账号和档案 ID。文件名使用短标识以满足游戏的 72 字符限制，元数据保留完整 GUID。写入失败时会记录错误，不会回退到全局目录。
 
-The sweep removes recognized checkpoint files, recovery backups and temporary files from interrupted writes. Locked files are logged and retried after later successful checkpoints in that session. The next confirmed new run scans again even after a restart. Unknown files, links and directories without a valid ownership marker are left untouched. Do not store personal files in the cache.
+Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.6.0 comes from the next successful room save.
 
-清理范围包括可识别的检查点、恢复备份和写入中断遗留的临时文件。文件被占用时会记录日志，在本次游戏会话后续检查点写入成功后重试。即使程序重启，下一次成功开新局也会再次扫描。未知文件、链接和缺少有效归属标记的目录会保留。请勿将个人文件放入缓存目录。
+升级后，v0.5.1 在 `%LOCALAPPDATA%\WhatIf` 中的检查点保持原样，不会自动导入或清理。仍需旧节点时，请先用 v0.5.1 完成本局。用新版继续原版存档时，下次房间存档成功后才会出现第一个新检查点。
+
+After the solo player or host enters a new run and its first checkpoint has been written, verified and indexed, WhatIf scans the same mode, account and profile for **all** older marked runs. This includes archives left behind by a crash or a missing or corrupt previous index. Solo and hosted histories are separate. Creating a lobby, continuing, reloading, rewinding or visiting another node never starts a new sweep.
+
+单人玩家或房主成功进入新局，且首个检查点写入、校验和索引更新均成功后，WhatIf 会扫描同一模式、账号和存档槽下的**所有**旧局归档。即使上次崩溃或旧索引丢失、损坏，也能识别带有有效归属标记的旧局。单人和多人历史相互独立。创建大厅、续局、读档、回溯或进入下一节点都不会发起新的全量清理。
+
+WhatIf deletes individual recognized files with verified ownership. ModStorage handles interrupted writes. Locked files are logged and retried on later successful saves in the same session. The next confirmed new run scans again after a restart. Unrecognized files and nested folders are preserved.
+
+WhatIf 只逐个删除已验证归属的已知文件，写入中断留下的临时文件由 ModStorage 处理。文件被占用时会记录日志，在本次游戏会话后续存档成功后重试。即使重启，下一次确认新局也会再次扫描。未知文件和嵌套目录会保留。
 
 If recovery fails, close the game and copy the entire archive elsewhere before attempting repair. recovery.snapshot contains the latest recovery JSON serialized by the game. Its companion is a binary SHA-256 digest. The mod uses the native backend for active saves. Never blindly overwrite another profile or a newer cloud save.
 
@@ -134,6 +142,8 @@ In multiplayer, the transfer sends a native SerializableRun inside a custom mess
 通过自定义消息封装原生 SerializableRun。提交前各端解码并核对游戏局、路线、存档版本及玩家名单。清理后、初始化后、加载后分别同步。最终摘要只比较部分共享状态，无法证明每个远端对象、专属奖励和第三方扩展字段完全一致。
 
 ## Live acceptance checklist / 游戏内验收
+
+- [ ] On a test profile, save twice, restart the game and continue. Check that both nodes remain selectable and that the legacy folder is unchanged. 使用测试档保存两次，重启游戏并续局。确认两个节点仍可选，旧版目录未变动。
 
 - [ ] Solo and multiplayer, go from Act 3 to Act 1 during combat. Check the target, map, music, rewards and next fight. 单人及多人从第三章战斗回到第一章，核对落点、地图、音乐、奖励和下一场战斗。
 - [ ] Decline a cross-act request. Then accept, continue from the menu and enter the next act again. Verify all peers see the new route and the old branch stays hidden. 否决一次跨章申请，再同意回溯、退出续局、重新进入下一章。确认各端路线一致，旧分支不可选。

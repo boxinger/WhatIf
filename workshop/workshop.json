@@ -1,7 +1,7 @@
 {
   "title": "WhatIf",
   "visibility": "private",
-  "changeNote": "WhatIf v0.5.1 — Initial Workshop release / 首次上传至创意工坊",
+  "changeNote": "WhatIf v0.6.0 — Store checkpoints and recovery backups in ModStorage / 检查点和恢复备份改用 ModStorage",
   "tags": [],
   "dependencies": [],
   "contentDescriptors": []

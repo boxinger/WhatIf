@@ -1,35 +1,35 @@
 using System;
 using System.IO;
+using MegaCrit.Sts2.Core.Modding;
 using System.Linq;
 using WhatIf;
 using static Checks;
 
 static class ModeChecks
 {
-    internal static void Run(string folder, Snapshot snap)
+    internal static void Run(ModStorage fs, Snapshot snap)
     {
-        var root = Path.Combine(folder,"modes");
-        var host = Archive.Root(root,false,42,1);
-        var solo = Archive.Root(root,true,42,1);
-        var profile = Archive.Root(root,true,42,2);
-        var account = Archive.Root(root,true,43,1);
-        Check(host == Path.Combine(root,"WhatIf","42","1"), "hosted checkpoints stay under WhatIf");
-        Check(solo == Path.Combine(root,"WhatIf","singleplayer","42","1"), "solo checkpoints stay under WhatIf");
-        try { Archive.Root("", false, 42, 1); throw new Exception("Expected missing local data path to fail"); }
-        catch (IOException) { Check(true, "missing local data cannot fall back to the working directory"); }
+        var host = Archive.Slot(false,42,1);
+        var solo = Archive.Slot(true,42,1);
+        var profile = Archive.Slot(true,42,2);
+        var account = Archive.Slot(true,43,1);
+        var longest = Archive.Slot(false,ulong.MaxValue,int.MaxValue);
+        Check(host != solo && solo != account && solo != profile, "mode, account and profile keys are isolated");
         void Fail(Exception e) => throw e;
-        Archive New(string path, byte value) => new(path,snap.Identity,true,Fail,(snap,new[]{value}));
-        Archive Continue(string path) => new(path,snap.Identity,false,Fail);
+        Archive New(string path, byte value) => new(fs,path,snap.Identity,true,Fail,(snap,new[]{value}));
+        Archive Continue(string path) => new(fs,path,snap.Identity,false,Fail);
         byte Head(string path)
         {
             var a = Continue(path);
             return a.Read(a.Branch(Fail).First())[0];
         }
 
-        var sibling = Path.Combine(root, "OtherApp", "42", "1");
+        New(longest,42);
+        Check(Head(longest) == 42 && fs.List(longest).Max(name => name.Length) == 72, "longest path round trips in game ModStorage");
+        var sibling = "sibling";
         var outside = New(sibling, 10);
         var outsideRecovery = outside.Backup(new byte[]{11});
-        Check(Continue(host).Index.Head == null, "continuing does not import another application's checkpoints");
+        Check(Continue(host).Index.Head == null, "continuing does not import another slot's checkpoints");
         var multiplayer = New(host,1);
         var single = New(solo,2);
         New(profile,3);
@@ -47,17 +47,17 @@ static class ModeChecks
         }
         var soloRecovery = single.Backup(new byte[]{33});
         var hostRecovery = multiplayer.Backup(new byte[]{44});
-        try { _ = new Archive(solo,"new",true,Fail,(snap,Array.Empty<byte>())); }
+        try { _ = new Archive(fs,solo,"new",true,Fail,(snap,Array.Empty<byte>())); }
         catch (InvalidDataException) { }
-        Check(Head(solo)==2 && Head(host)==1 && File.Exists(soloRecovery) && File.Exists(hostRecovery),
+        Check(Head(solo)==2 && Head(host)==1 && fs.Exists(soloRecovery) && fs.Exists(hostRecovery),
             "invalid first solo snapshot cannot prune either archive");
         var next = New(solo,8);
-        Check(!File.Exists(soloRecovery) && File.Exists(hostRecovery) && Head(host)==1 &&
+        Check(!fs.Exists(soloRecovery) && fs.Exists(hostRecovery) && Head(host)==1 &&
             Head(solo)==8 && Head(profile)==3 && Head(account)==4, "new solo run prunes only its own previous run");
         var nextRecovery = next.Backup(new byte[]{55});
         New(host,9);
-        Check(!File.Exists(hostRecovery) && File.Exists(nextRecovery) && Head(solo)==8 &&
+        Check(!fs.Exists(hostRecovery) && fs.Exists(nextRecovery) && Head(solo)==8 &&
             Head(host)==9, "new hosted run cannot prune solo history");
-        Check(Head(sibling)==10 && File.Exists(outsideRecovery), "new runs leave other application folders untouched");
+        Check(Head(sibling)==10 && fs.Exists(outsideRecovery), "new runs leave other folders untouched");
     }
 }

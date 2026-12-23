@@ -12,7 +12,7 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Logging;
 
 #if OFFLINE
-[assembly: System.Reflection.AssemblyVersion("0.5.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
 [assembly: System.Reflection.AssemblyTitle(WhatIf.Entry.DisplayName)]
 [assembly: System.Reflection.AssemblyCompany("boxing")]
 [assembly: System.Reflection.AssemblyProduct(WhatIf.Entry.DisplayName)]
@@ -31,11 +31,7 @@ public static class Entry
         var harmony = new Harmony("WhatIf");
         try
         {
-            var location = Path.GetDirectoryName(typeof(RunManager).Assembly.Location);
-            if (string.IsNullOrEmpty(location)) throw new IOException("Unknown game directory");
-            using var release = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(
-                Path.Combine(location,"..","release_info.json")));
-            if (release.RootElement.GetProperty("version").GetString() != Saves.Version)
+            if (ModHelper.GetGameVersion() != Saves.Version)
             {
                 Info("Unsupported game version. Rewind is disabled.");
                 return;

@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Saves.Managers;
@@ -33,6 +35,23 @@ static class GameChecks
     public static void Run(string path)
     {
         Console.WriteLine($"Smoke testing the compiled DLL on {Environment.Version}");
+        using (var pe = new PEReader(System.IO.File.OpenRead(path)))
+        {
+            var md = pe.GetMetadataReader();
+            var calls = md.MemberReferences.Select(handle => md.GetMemberReference(handle))
+                .Where(m => m.Parent.Kind == HandleKind.TypeReference)
+                .Select(m => (Type: md.GetTypeReference((TypeReferenceHandle)m.Parent), Method: md.GetString(m.Name)))
+                .Select(m => $"{md.GetString(m.Type.Namespace)}.{md.GetString(m.Type.Name)}.{m.Method}")
+                .ToHashSet();
+            Check(new[]{"For","WriteBytes","ReadBytes","List","Delete"}.All(method =>
+                calls.Contains("MegaCrit.Sts2.Core.Modding.ModStorage."+method)) &&
+                calls.Contains("MegaCrit.Sts2.Core.Modding.ModHelper.GetGameVersion"),
+                "packaged mod references the game's storage and version APIs");
+            Check(!calls.Any(c => c.StartsWith("System.IO.File.") || c.StartsWith("System.IO.FileStream.") ||
+                c.StartsWith("System.IO.Directory.") || c.StartsWith("System.IO.FileInfo.") ||
+                c.StartsWith("System.IO.DirectoryInfo.") || c == "System.Environment.GetFolderPath"),
+                "packaged mod has no direct archive filesystem calls");
+        }
         var assembly = Assembly.LoadFrom(path);
         using var manifest = System.Text.Json.JsonDocument.Parse(
             System.IO.File.ReadAllBytes(System.IO.Path.ChangeExtension(path, ".json")));

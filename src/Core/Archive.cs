@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MegaCrit.Sts2.Core.Modding;
 
 namespace WhatIf;
 
@@ -13,99 +14,76 @@ internal record Snapshot(string Identity, int Schema, string Version, int Act, i
 internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest);
 internal record RunIndex(Guid Run, string Identity, Guid? Head);
 
-// Only paths generated from trusted numeric IDs and GUIDs are ever written or removed.
 internal sealed partial class Archive
 {
-    internal static string Root(string local, bool solo, ulong owner, int profile)
-    {
-        if (!Path.IsPathFullyQualified(local)) throw new IOException("Local app data is unavailable");
-        var baseDir = Path.Combine(local, "WhatIf");
-        return Path.Combine(solo ? Path.Combine(baseDir, "singleplayer") : baseDir,
-            owner.ToString(), profile.ToString());
-    }
-
-    private readonly string root;
-    private string Pointer => Path.Combine(root, "current.json");
-    private string Folder(Guid id) => Path.Combine(root, id.ToString("N"));
-    private string FileFor(Guid id, string ext) => Path.Combine(Folder(Index.Run), id.ToString("N") + ext);
+    // ModStorage limits the entire relative name to 72 characters. One flat
+    // slot keeps cleanup file-by-file, without recursive folder deletion.
+    internal static string Slot(bool solo, ulong owner, int profile) =>
+        $"{(solo ? 's' : 'm')}{owner:x16}{profile:x8}";
+    private const int KeyLength = 18;
+    // Include every byte of an ownership marker when checking a compact name.
+    internal static string Key(Guid id) =>
+        Convert.ToHexString(SHA256.HashData(id.ToByteArray()))[..KeyLength].ToLowerInvariant();
+    private readonly ModStorage storage;
+    private readonly string slot;
+    private string Pointer => slot + "/current.json";
+    private readonly string prefix;
+    private string FileFor(Guid id, string ext) => prefix + Key(id) + ext;
     public RunIndex Index { get; private set; }
-    private const string Marker = ".whatif";
+    private const string Marker = "owner";
     public const int MaxSize = 16 * 1024 * 1024;
 
-    private static void RejectDirectoryLinks(string path)
+    private byte[] Require(string name) =>
+        storage.ReadBytes(name) ?? throw new IOException($"Missing or unreadable ModStorage file: {name}");
+
+    private void Write(string name, byte[] data)
     {
-        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
-            if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Unexpected directory link");
+        // WriteBytes replaces the destination via ModStorage's temporary file.
+        if (!storage.WriteBytes(name, data)) throw new IOException($"ModStorage write failed: {name}");
     }
 
-    private static void SafeDir(string path)
-    {
-        RejectDirectoryLinks(path);
-        Directory.CreateDirectory(path);
-    }
-
-    private static void Atomic(string path, byte[] data)
-    {
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                file.Write(data);
-                file.Flush(true);
-            }
-            File.Move(temp, path, overwrite: true);
-        }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
-    }
-
-    public Archive(string root, string identity, bool confirmedNew, Action<Exception> warn, (Snapshot meta, byte[] data)? first = null)
+    public Archive(ModStorage storage, string slot, string identity, bool confirmedNew, Action<Exception> warn,
+        (Snapshot meta, byte[] data)? first = null)
     {
         if (confirmedNew && first == null)
             throw new InvalidDataException("A new run requires a first checkpoint");
-        this.root = root;
+        this.storage = storage;
+        this.slot = slot;
         this.warn = warn;
-        SafeDir(root);
         RunIndex? old = null;
         // New runs never depend on the previous pointer for discovery or deletion.
-        if (!confirmedNew && File.Exists(Pointer))
+        if (!confirmedNew && storage.Exists(Pointer))
         {
-            try { old = JsonSerializer.Deserialize<RunIndex>(File.ReadAllBytes(Pointer)); }
+            try { old = JsonSerializer.Deserialize<RunIndex>(Require(Pointer)); }
             catch (JsonException ex) { warn(ex); }
         }
-        if (!confirmedNew && old != null && old.Identity == identity)
+        if (old?.Identity != identity) old = null;
+        Index = old ?? new(Guid.NewGuid(), identity, null);
+        prefix = $"{slot}/{Key(Index.Run)}-";
+        if (old != null)
         {
-            Index = old;
-            VerifyOwner(old.Run);
+            VerifyOwner();
             return;
         }
-        Index = new(Guid.NewGuid(), identity, null);
-        var folder = Folder(Index.Run);
-        SafeDir(folder);
-        Atomic(Path.Combine(folder, Marker), Index.Run.ToByteArray());
+        if (storage.Exists(prefix + Marker) ||
+            storage.List(slot).Any(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+            throw new IOException("Archive key collision");
+        Write(prefix + Marker, Index.Run.ToByteArray());
+        VerifyOwner();
         if (first is { } initial) Append(initial.meta,initial.data);
         else Publish(Index);
-        if (confirmedNew)
-        {
-            scanPending = true;
-            CleanOldRuns();
-        }
+        if (confirmedNew) CleanOldRuns(discover: true);
     }
 
-    private void VerifyOwner(Guid run)
+    private void VerifyOwner()
     {
-        var dir = Folder(run);
-        var marker = new FileInfo(Path.Combine(dir, Marker));
-        if (!Directory.Exists(dir) || (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0 ||
-            !marker.Exists || (marker.Attributes & FileAttributes.ReparsePoint) != 0 || marker.Length != 16 ||
-            !File.ReadAllBytes(marker.FullName).SequenceEqual(run.ToByteArray()))
-            throw new InvalidDataException($"Archive ownership could not be verified for {run:N}");
+        if (!Require(prefix + Marker).SequenceEqual(Index.Run.ToByteArray()))
+            throw new InvalidDataException($"Archive ownership could not be verified for {Index.Run:N}");
     }
 
     private void Publish(RunIndex next)
     {
-        Atomic(Pointer, JsonSerializer.SerializeToUtf8Bytes(next));
+        Write(Pointer, JsonSerializer.SerializeToUtf8Bytes(next));
         Index = next;
     }
 
@@ -113,31 +91,33 @@ internal sealed partial class Archive
     {
         if (meta.Identity != Index.Identity || data.Length is 0 or > MaxSize)
             throw new InvalidDataException("Invalid run or payload");
-        VerifyOwner(Index.Run);
+        VerifyOwner();
         var point = new Checkpoint(Guid.NewGuid(), Index.Head, meta, Convert.ToHexString(SHA256.HashData(data)));
-        Atomic(FileFor(point.Id, ".snapshot"), data);
-        Atomic(FileFor(point.Id, ".json"), JsonSerializer.SerializeToUtf8Bytes(point));
+        // Full GUIDs stay in the index and metadata. Never overwrite a short key.
+        if (storage.Exists(FileFor(point.Id, ".snapshot")) || storage.Exists(FileFor(point.Id, ".json")))
+            throw new IOException("Checkpoint key collision");
+        Write(FileFor(point.Id, ".snapshot"), data);
+        Write(FileFor(point.Id, ".json"), JsonSerializer.SerializeToUtf8Bytes(point));
         // Verify the first payload and metadata before replacing the previous pointer.
         if (Index.Head == null) Read(point);
         Publish(Index with { Head = point.Id });
-        if (scanPending || retry.Count != 0) CleanOldRuns();
+        if (retry.Count != 0) CleanOldRuns(discover: false);
         return point;
     }
 
     private Checkpoint Get(Guid id)
     {
-        var p = JsonSerializer.Deserialize<Checkpoint>(File.ReadAllBytes(FileFor(id, ".json")));
+        var p = JsonSerializer.Deserialize<Checkpoint>(Require(FileFor(id, ".json")));
         if (p?.Id != id || p.Meta?.Identity != Index.Identity) throw new InvalidDataException("Bad checkpoint");
         return p;
     }
 
     public byte[] Read(Checkpoint point)
     {
-        VerifyOwner(Index.Run);
+        VerifyOwner();
         if (Get(point.Id) != point) throw new InvalidDataException("Changed checkpoint");
-        var path = FileFor(point.Id, ".snapshot");
-        if (new FileInfo(path).Length is 0 or > MaxSize) throw new InvalidDataException("Invalid size");
-        var data = File.ReadAllBytes(path);
+        var data = Require(FileFor(point.Id, ".snapshot"));
+        if (data.Length is 0 or > MaxSize) throw new InvalidDataException("Invalid size");
         if (Convert.ToHexString(SHA256.HashData(data)) != point.Digest)
             throw new InvalidDataException("Damaged checkpoint");
         return data;
@@ -184,14 +164,14 @@ internal sealed partial class Archive
 
     public string Backup(byte[] data)
     {
-        VerifyOwner(Index.Run);
+        VerifyOwner();
         if (data.Length is 0 or > MaxSize) throw new InvalidDataException("Invalid recovery save");
-        var path = Path.Combine(Folder(Index.Run), "recovery.snapshot");
-        Atomic(path, data);
+        var path = prefix + "recovery.snapshot";
+        Write(path, data);
         var hash = SHA256.HashData(data);
-        if (!SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(hash))
+        if (!SHA256.HashData(Require(path)).SequenceEqual(hash))
             throw new IOException("Backup verification failed");
-        Atomic(Path.Combine(Folder(Index.Run), "recovery.sha256"), hash);
+        Write(prefix + "recovery.sha256", hash);
         return path;
     }
 }

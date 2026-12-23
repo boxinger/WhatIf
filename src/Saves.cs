@@ -1,5 +1,6 @@
 using System.Text;
 using MegaCrit.Sts2.Core.Platform;
+using MegaCrit.Sts2.Core.Modding;
 using System.Threading;
 using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
@@ -92,9 +93,8 @@ internal static class Saves
     {
         // Solo's network ID is always 1. Use the platform account that owns the native profile.
         var owner = Solo ? PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform) : RunManager.Instance.NetService.NetId;
-        var root = Archive.Root(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            Solo, owner, SaveManager.Instance.CurrentProfileId);
-        return new Archive(root, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
+        var slot = Archive.Slot(Solo, owner, SaveManager.Instance.CurrentProfileId);
+        return new Archive(ModStorage.For(Entry.DisplayName), slot, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
     }
 
     [HarmonyPatch(typeof(NGame), "StartRun")]

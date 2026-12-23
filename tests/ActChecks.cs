@@ -23,7 +23,7 @@ static class ActChecks
             BossPoint=boss, SecondBossPoint=second, StartMapPointCoords=new(){fight.Coord} };
     }
 
-    public static void Run(string folder)
+    public static void Run(MegaCrit.Sts2.Core.Modding.ModStorage fs)
     {
         var ids = new[]{ new ModelId("ACT","FIRST"), new ModelId("ACT","SECOND"), new ModelId("ACT","THIRD") };
         MapPointHistoryEntry Entry(MapPointType type) => new(){MapPointType=type};
@@ -83,9 +83,9 @@ static class ActChecks
         save.MapPointHistory[0].RemoveAt(0);
         Check(!Matches(), "incomplete previous act history rejected");
 
-        var root=Path.Combine(folder,"acts");
+        const string root="acts";
         void Fail(Exception e) => throw e;
-        var store = new Archive(root,"one",false,Fail);
+        var store = new Archive(fs,root,"one",false,Fail);
         var snap = new Snapshot("one",22,"v0.115.0",0,2,2,1,"Monster","Entry",60,600);
         var first=store.Append(snap,System.Text.Encoding.UTF8.GetBytes(json));
         var after=store.Append(snap with {Phase="After"},new byte[]{2});
@@ -95,7 +95,7 @@ static class ActChecks
         Check(ActHistory.Visible(branch,0,save.VisitedMapCoords).SequenceEqual(new[]{after,first}) &&
             ActHistory.Visible(branch,1,save.VisitedMapCoords).Single()==old, "act tabs isolate identical coordinates and preserve phases");
         store.Select(first);
-        store = new Archive(root,"one",false,Fail);
+        store = new Archive(fs,root,"one",false,Fail);
         Check(store.Branch(Fail).Single()==first && store.Read(old)[0]==3, "cross-act rewind hides later acts on continue but keeps payloads");
         var reopened=SaveManager.FromJson<SerializableRun>(System.Text.Encoding.UTF8.GetString(store.ReadActive(first)));
         Check(reopened.Success && reopened.SaveData?.CurrentActIndex==0 &&

@@ -9,123 +9,60 @@ namespace WhatIf;
 internal sealed partial class Archive
 {
     private readonly Action<Exception> warn;
-    // Only names found by a confirmed new run can be retried on later saves.
-    private bool scanPending;
     private readonly HashSet<string> retry = new(StringComparer.Ordinal);
 
-    private static bool IsId(string text) =>
-        text.Length == 32 && Guid.TryParseExact(text, "N", out _);
+    private static bool IsKey(string name) => name.Length == KeyLength &&
+        name.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static bool OwnedFile(string name) =>
         name is "recovery.snapshot" or "recovery.sha256" ||
-        (Path.GetExtension(name) is ".snapshot" or ".json" && IsId(Path.GetFileNameWithoutExtension(name)));
+        (name.Length > KeyLength && IsKey(name[..KeyLength]) && name[KeyLength..] is ".snapshot" or ".json");
 
-    // Atomic() creates <destination>.<32 hex digits>.tmp. Do not glob arbitrary temp files.
-    private static bool OwnedTemp(string name, bool atRoot)
-    {
-        if (!name.EndsWith(".tmp", StringComparison.Ordinal)) return false;
-        string stem = Path.GetFileNameWithoutExtension(name);
-        int dot = stem.LastIndexOf('.');
-        if (dot < 1 || !IsId(stem[(dot+1)..])) return false;
-        string destination = stem[..dot];
-        return atRoot ? destination == "current.json" : destination == Marker || OwnedFile(destination);
-    }
-
-    private void CleanOldRuns()
+    private void CleanOldRuns(bool discover)
     {
         try
         {
-            SafeDir(root);
-            // Keep the committed pointer pinned during cleanup on Windows.
-            using var pointer = File.Open(Pointer, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (JsonSerializer.Deserialize<RunIndex>(pointer) != Index || Index.Head == null)
+            if (Index.Head == null || JsonSerializer.Deserialize<RunIndex>(Require(Pointer)) != Index)
                 throw new InvalidDataException("The active archive changed before cleanup");
-            VerifyOwner(Index.Run);
-            if (scanPending)
-            {
-                QueueOldRuns();
-                scanPending = false;
-            }
+            VerifyOwner();
 
-            foreach (var name in retry.ToArray())
+            // List is recursive and returns full storage-relative names. Ignore
+            // subfolders and only discover new deletion candidates on a new run.
+            string start = slot + "/";
+            var groups = storage.List(slot)
+                .Where(path => path.StartsWith(start,StringComparison.Ordinal))
+                .Select(path => path[start.Length..])
+                .Where(name => name.Length > KeyLength && name[KeyLength] == '-' &&
+                    !name.Contains('/') && IsKey(name[..KeyLength]))
+                .GroupBy(name => name[..KeyLength], name => name[(KeyLength+1)..]);
+            foreach (var group in groups)
             {
+                string oldPrefix = start + group.Key + "-";
+                if (oldPrefix == prefix || (!discover && !retry.Contains(group.Key))) continue;
                 try
                 {
-                    RejectDirectoryLinks(root);
-                    if (IsId(name))
+                    var marker = storage.ReadBytes(oldPrefix + Marker);
+                    if (marker == null && storage.Exists(oldPrefix + Marker))
+                        throw new IOException($"Cannot read ownership marker for {group.Key}");
+                    if (marker?.Length != 16 || Key(new Guid(marker)) != group.Key)
+                        throw new InvalidDataException($"Skipping unverified archive {group.Key}");
+                    bool blocked = false, unknown = false;
+                    foreach (var name in group)
                     {
-                        if (!Prune(Guid.ParseExact(name,"N"))) continue;
+                        if (name == Marker) continue;
+                        if (!OwnedFile(name)) { unknown = true; continue; }
+                        if (!storage.Delete(oldPrefix + name)) blocked = true;
                     }
-                    else
-                    {
-                        var path = Path.Combine(root,name);
-                        if (File.Exists(path)) DeleteRegularFile(path);
-                    }
-                    retry.Remove(name);
+                    // Retain ownership until all recognized files are gone.
+                    if (blocked || (!unknown && !storage.Delete(oldPrefix + Marker)))
+                        throw new IOException($"ModStorage cleanup incomplete for {group.Key}");
+                    if (unknown) warn(new InvalidDataException($"Preserving unknown files in {group.Key}"));
+                    retry.Remove(group.Key);
                 }
-                catch (InvalidDataException ex) { retry.Remove(name); warn(ex); }
-                catch (Exception ex) { warn(ex); }
+                catch (InvalidDataException ex) { retry.Remove(group.Key); warn(ex); }
+                catch (Exception ex) { retry.Add(group.Key); warn(ex); }
             }
         }
         catch (Exception ex) { warn(ex); }
-    }
-
-    private void QueueOldRuns()
-    {
-        RejectDirectoryLinks(root);
-        foreach (var path in Directory.EnumerateFileSystemEntries(root))
-        {
-            var name = Path.GetFileName(path);
-            if ((IsId(name) && Guid.ParseExact(name,"N") != Index.Run) || OwnedTemp(name, true))
-                retry.Add(name);
-        }
-    }
-
-    private static void DeleteRegularFile(string path)
-    {
-        if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
-            throw new InvalidDataException($"Skipping link or directory: {path}");
-        File.Delete(path);
-    }
-
-    // Returns false only for transient failures. Never descend into child directories.
-    private bool Prune(Guid old)
-    {
-        if (old == Index.Run) return true;
-        var dir = Folder(old);
-        if (!Directory.Exists(dir)) return true;
-        VerifyOwner(old);
-        bool blocked = false;
-        foreach (var file in Directory.EnumerateFiles(dir))
-        {
-            var name = Path.GetFileName(file);
-            if (!OwnedFile(name) && !OwnedTemp(name, false)) continue;
-            try { DeleteRegularFile(file); }
-            catch (InvalidDataException ex) { warn(ex); }
-            catch (Exception ex) { blocked = true; warn(ex); }
-        }
-        if (blocked) return false;
-        if (Directory.EnumerateFileSystemEntries(dir).Any(p => Path.GetFileName(p) != Marker))
-        {
-            warn(new InvalidDataException($"Preserving unrecognized entries in {old:N}"));
-            return true;
-        }
-
-        // Keep the marker until the last file is gone so an interruption is recoverable.
-        var marker = Path.Combine(dir, Marker);
-        DeleteRegularFile(marker);
-        try { Directory.Delete(dir, recursive: false); }
-        catch
-        {
-            // If the directory itself is locked, preserve ownership for the retry.
-            if (Directory.Exists(dir) && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) == 0 &&
-                !Directory.EnumerateFileSystemEntries(dir).Any())
-            {
-                using var file = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                file.Write(old.ToByteArray());
-            }
-            throw;
-        }
-        return true;
     }
 }
