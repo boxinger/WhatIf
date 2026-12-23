@@ -12,7 +12,7 @@ internal record Snapshot(string Identity, int Schema, string Version, int Act, i
     int Col, int Row, string Room, string Phase, long Seconds, long SavedAt);
 
 internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest);
-internal record RunIndex(Guid Run, string Identity, Guid? Head);
+internal record RunIndex(Guid Run, string Identity, Guid? Head, Guid? ReturnPoint = null);
 
 internal sealed partial class Archive
 {
@@ -156,11 +156,8 @@ internal sealed partial class Archive
         return Read(point);
     }
 
-    public void Select(Checkpoint point)
-    {
-        ReadActive(point);
-        Publish(Index with { Head = point.Id });
-    }
+    public void Select(Checkpoint point) =>
+        CommitRestore(point, RestoreKind.Rewind, FindOrigin(p => Read(p)));
 
     public string Backup(byte[] data)
     {

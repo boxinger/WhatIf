@@ -19,6 +19,8 @@ public struct RewindMessage : INetMessage
 {
     internal string Id, Text;
     internal Kind Kind;
+    internal RestoreKind Restore;
+    internal string? Destination;
     internal Step Step;
     internal int Count, Total;
     internal SerializableRun? Save;
@@ -35,6 +37,8 @@ public struct RewindMessage : INetMessage
         w.WriteInt(Count, 32);
         w.WriteInt(Total, 32);
         w.WriteString(Text ?? "");
+        w.WriteByte((byte)Restore,8);
+        if (Kind == Kind.Offer) w.WriteString(Destination ?? "");
         if (Kind == Kind.Prepare) Save!.Serialize(w);
     }
 
@@ -46,6 +50,8 @@ public struct RewindMessage : INetMessage
         Count = r.ReadInt(32);
         Total = r.ReadInt(32);
         Text = r.ReadString();
+        Restore = (RestoreKind)r.ReadByte(8);
+        if (Kind == Kind.Offer) Destination = r.ReadString();
         if (Kind == Kind.Prepare)
         {
             Save = new SerializableRun();
@@ -138,18 +144,18 @@ internal static class Session
         ).Check();
     }
 
-    internal static void Request(Checkpoint point)
+    internal static void Request(Checkpoint point, RestoreKind kind = RestoreKind.Rewind)
     {
         try
         {
             if (Active != null || !CanRequestRewind()) throw new InvalidOperationException("Not ready");
             if (Saves.Solo)
             {
-                _ = Reload.Solo(point);
+                _ = Reload.Solo(point,kind);
                 return;
             }
             if (Net is not INetHostGameService) throw new InvalidOperationException("Host only");
-            var request = Rewind.Start(Net,point);
+            var request = Rewind.Start(Net,point,kind);
             Active = request;
             request.Offer();
         }
@@ -167,7 +173,8 @@ internal static class Session
                 if (Net is INetClientGameService client && item.sender == client.NetClient!.HostNetId &&
                     m.Kind == Kind.Offer && Active == null)
                 {
-                    if (!CanRequestRewind() || UI.Busy || m.Total != RunManager.Instance.RunLobby!.PlayerIds.Count())
+                    if (!Enum.IsDefined(m.Restore) || m.Destination?.Length != 64 ||
+                        !CanRequestRewind() || UI.Busy || m.Total != RunManager.Instance.RunLobby!.PlayerIds.Count())
                     {
                         client.SendMessage(new RewindMessage { Id=m.Id, Kind=Kind.Abort, Text="Not ready" });
                         continue;
@@ -195,6 +202,9 @@ internal sealed class Rewind
     private readonly string id, description;
     private readonly Consensus? votes;
     private readonly Checkpoint? point;
+    private readonly RestoreKind kind;
+    private string? destination;
+    private Checkpoint? back;
     private readonly RunState origin;
     private readonly int originFloor;
     private readonly int originAct;
@@ -216,12 +226,13 @@ internal sealed class Rewind
     private int count = 1;
     private bool Host => votes != null;
 
-    private Rewind(INetGameService net, string id, string description, Checkpoint? point)
+    private Rewind(INetGameService net, string id, string description, Checkpoint? point, RestoreKind kind)
     {
         this.net = net;
         this.id = id;
         this.description = description;
         this.point = point;
+        this.kind = kind;
         origin = RunManager.Instance.DebugOnlyGetState()!;
         originFloor = origin.TotalFloor;
         originAct = origin.CurrentActIndex;
@@ -234,17 +245,19 @@ internal sealed class Rewind
         deadline = started + 30000;
     }
 
-    public static Rewind Start(INetGameService net, Checkpoint p)
+    public static Rewind Start(INetGameService net, Checkpoint p, RestoreKind kind)
     {
-        var r = new Rewind(net, Guid.NewGuid().ToString("N"), UI.Describe(p.Meta),p);
-        r.target = Saves.Target(p);
+        var r = new Rewind(net, Guid.NewGuid().ToString("N"), UI.RestoreDescription(p,kind),p,kind);
+        r.target = Saves.Target(p,kind);
+        r.destination = Summary(r.target);
         r.Validate(r.target);
         return r;
     }
-    public static Rewind Join(INetGameService net, RewindMessage m) => new(net,m.Id,m.Text,null);
+    public static Rewind Join(INetGameService net, RewindMessage m) =>
+        new(net,m.Id,m.Text,null,m.Restore) { destination=m.Destination };
 
     private RewindMessage Msg(Kind kind, Step? step=null) => new()
-        {Id=id, Kind=kind, Step=step ?? stage, Count=count, Total=players.Length, Text=""};
+        {Id=id, Kind=kind, Restore=this.kind, Step=step ?? stage, Count=count, Total=players.Length, Text=""};
 
     private void Send(RewindMessage message)
     {
@@ -256,6 +269,7 @@ internal sealed class Rewind
     {
         var m = Msg(Kind.Offer);
         m.Text = description;
+        m.Destination = destination;
         Send(m);
         ShowVote();
     }
@@ -283,6 +297,7 @@ internal sealed class Rewind
         if (failure != null || m.Id != id || !players.Contains(sender) || sender == net.NetId) return;
         if (!Host && sender != host) return;
         if (m.Kind == Kind.Abort) { Fail("Cancelled by a participant / 玩家取消或未就绪"); return; }
+        if (m.Restore != kind) { Fail("Restore mode changed / 恢复方式已变更"); return; }
         if (Host)
         {
             if (m.Kind != Kind.Ack || !votes!.Record(m.Id,sender,m.Step,true)) return;
@@ -305,14 +320,18 @@ internal sealed class Rewind
     }
 
     // Clients timestamp a new run locally. Only the owner compares the original timestamp.
-    private void Validate(SerializableRun save) => Saves.Validate(save, origin, Host ? originStart : null);
+    private void Validate(SerializableRun save)
+    {
+        Saves.Validate(save, origin, Host ? originStart : null,kind);
+        if (Summary(save) != destination) throw new InvalidDataException("Destination changed after offer");
+    }
 
     private static string Summary(SerializableRun s)
     {
         var data = new
         {
             id = Saves.Identity(s), act = s.CurrentActIndex, actId = s.Acts[s.CurrentActIndex].Id?.ToString(),
-            layout = ActHistory.Layout(s),
+            phase = s.PreFinishedRoom?.RoomType, layout = ActHistory.Layout(s),
             nodes = s.VisitedMapCoords.Select(c=>new {c.col,c.row}),
             rng = s.SerializableRng.Rngs.OrderBy(x=>x.Key).Select(x=>new {x.Key,x.Value.counter}),
             players = s.Players.Select(p=>new {
@@ -358,7 +377,7 @@ internal sealed class Rewind
             stage = Step.Transfer;
             deadline = now + 30000;
             UI.Readying(() => Fail("Cancelled / 已取消"));
-            target = Saves.Target(point!);
+            target = Saves.Target(point!,kind);
             Validate(target);
             var data = Msg(Kind.Prepare);
             data.Save = target;
@@ -387,6 +406,7 @@ internal sealed class Rewind
         if (Host && votes!.All)
         {
             recovery = Saves.Backup(target!, origin, host);
+            back = Saves.ReturnOrigin(origin);
             ReleaseHost();
         }
         if (released == Step.Detached)
@@ -427,9 +447,15 @@ internal sealed class Rewind
                     if (reports.Count != players.Length-1 || reports.Values.Any(s=>s!=loadedDigest))
                         throw new InvalidDataException("Loaded states diverged");
                     // Persist the branch before releasing the clients back to play.
-                    Saves.Current!.Select(point!);
+                    if (profile != SaveManager.Instance.CurrentProfileId)
+                        throw new InvalidOperationException("Profile changed");
+                    Saves.Current!.CommitRestore(point!,kind,back,() =>
+                    {
+                        ReleaseHost();
+                        if (!net.IsConnected || failure != null) throw new IOException("Failed final release");
+                    });
                 }
-                ReleaseHost();
+                else ReleaseHost();
                 break;
             }
             await Task.Delay(16);

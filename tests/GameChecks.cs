@@ -117,12 +117,15 @@ static class GameChecks
         AccessTools.Field(typeof(NetMessageBus),"_reader").SetValue(bus,new PacketReader());
         AccessTools.Field(typeof(NetMessageBus),"_writer").SetValue(bus,new PacketWriter());
         var id = Guid.NewGuid().ToString("N");
+        foreach (var mode in new[]{"Rewind","Bookmark","Return"})
         foreach (string kind in new[]{"Offer","Ack","Progress","Proceed","Abort","Prepare"})
         {
             object send = Activator.CreateInstance(type)!;
             void Assign(string key,object value) => type.GetField(key,f)!.SetValue(send,value);
             Assign("Id",id);
             Assign("Text","Node 3 · 回溯");
+            Assign("Restore",Enum.Parse(type.GetField("Restore",f)!.FieldType,mode));
+            Assign("Destination",new string('a',64));
             Assign("Count",2);
             Assign("Total",3);
             Assign("Kind",Enum.Parse(type.GetField("Kind",f)!.FieldType,kind));
@@ -133,61 +136,64 @@ static class GameChecks
                     SerializableSharedRelicGrabBag=new() };
                 sample.VisitedMapCoords.Add(new(2,3));
                 Assign("Save",sample);
-                var m = new MockGodotFileIo("offline");
-                var store = new RunSaveManager(1,m,null!,false);
-                int completed=0;
-                store.Saved += () => completed++;
-                store.SaveRun(sample,true).GetAwaiter().GetResult();
-                var mp = RunSaveManager.GetRunSavePath(1,RunSaveManager.multiplayerRunSaveFileName,null);
-                var json = m.ReadFile(mp);
-                var decode = assembly.GetType("WhatIf.Saves")!.GetMethod("Decode",BindingFlags.Static|BindingFlags.NonPublic)!;
-                var copy = (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(json!)})!;
-                Check(completed==1 && copy.StartTime==12345 && copy.VisitedMapCoords.Single().row==3,
-                    "native save -> in-memory file -> WhatIf decode");
-                var solo = RunSaveManager.GetRunSavePath(1,RunSaveManager.runSaveFileName,null);
-                Check(file(solo,false) && !file(solo,true) && file(mp,true) && !file(mp,false) &&
-                    !file(solo+".backup",false), "native filename filter separates modes and ignores backups");
-                var individual = new SerializableRun { StartTime=67890, CurrentActIndex=0, SchemaVersion=22,
-                    Players=new(){ new(){NetId=1} }, SerializableRng=new(){Seed="SOLO"}, SerializableOdds=new(),
-                    SerializableSharedRelicGrabBag=new() };
-                individual.VisitedMapCoords.Add(new(1,2));
-                store.SaveRun(individual,false).GetAwaiter().GetResult();
-                var singleJson = m.ReadFile(solo);
-                SerializableRun Decode(string raw) => (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(raw)})!;
-                var resumed = Decode(singleJson!);
-                Check(completed==2 && resumed.StartTime==67890 && resumed.Players.Single().NetId==1 &&
-                    resumed.VisitedMapCoords.Single().row==2 && m.ReadFile(mp)==json,
-                    "native solo save and decode leave multiplayer data untouched");
-                resumed.VisitedMapCoords.Add(new(2,3));
-                store.SaveRun(resumed,false).GetAwaiter().GetResult();
-                var recovery = m.ReadFile(solo);
-                for (int i=0; i<3; ++i)
+                if (mode=="Rewind")
                 {
-                    store.SaveRun(Decode(singleJson!),false).GetAwaiter().GetResult();
-                    Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==1 && m.ReadFile(mp)==json,
-                        "solo checkpoint round trip "+(i+1));
-                    store.SaveRun(Decode(recovery!),false).GetAwaiter().GetResult();
+                    var m = new MockGodotFileIo("offline");
+                    var store = new RunSaveManager(1,m,null!,false);
+                    int completed=0;
+                    store.Saved += () => completed++;
+                    store.SaveRun(sample,true).GetAwaiter().GetResult();
+                    var mp = RunSaveManager.GetRunSavePath(1,RunSaveManager.multiplayerRunSaveFileName,null);
+                    var json = m.ReadFile(mp);
+                    var decode = assembly.GetType("WhatIf.Saves")!.GetMethod("Decode",BindingFlags.Static|BindingFlags.NonPublic)!;
+                    var copy = (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(json!)})!;
+                    Check(completed==1 && copy.StartTime==12345 && copy.VisitedMapCoords.Single().row==3,
+                        "native save -> in-memory file -> WhatIf decode");
+                    var solo = RunSaveManager.GetRunSavePath(1,RunSaveManager.runSaveFileName,null);
+                    Check(file(solo,false) && !file(solo,true) && file(mp,true) && !file(mp,false) &&
+                        !file(solo+".backup",false), "native filename filter separates modes and ignores backups");
+                    var individual = new SerializableRun { StartTime=67890, CurrentActIndex=0, SchemaVersion=22,
+                        Players=new(){ new(){NetId=1} }, SerializableRng=new(){Seed="SOLO"}, SerializableOdds=new(),
+                        SerializableSharedRelicGrabBag=new() };
+                    individual.VisitedMapCoords.Add(new(1,2));
+                    store.SaveRun(individual,false).GetAwaiter().GetResult();
+                    var singleJson = m.ReadFile(solo);
+                    SerializableRun Decode(string raw) => (SerializableRun)decode.Invoke(null,new object[]{System.Text.Encoding.UTF8.GetBytes(raw)})!;
+                    var resumed = Decode(singleJson!);
+                    Check(completed==2 && resumed.StartTime==67890 && resumed.Players.Single().NetId==1 &&
+                        resumed.VisitedMapCoords.Single().row==2 && m.ReadFile(mp)==json,
+                        "native solo save and decode leave multiplayer data untouched");
+                    resumed.VisitedMapCoords.Add(new(2,3));
+                    store.SaveRun(resumed,false).GetAwaiter().GetResult();
+                    var recovery = m.ReadFile(solo);
+                    for (int i=0; i<3; ++i)
+                    {
+                        store.SaveRun(Decode(singleJson!),false).GetAwaiter().GetResult();
+                        Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==1 && m.ReadFile(mp)==json,
+                            "solo checkpoint round trip "+(i+1));
+                        store.SaveRun(Decode(recovery!),false).GetAwaiter().GetResult();
+                    }
+                    Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==2 && m.ReadFile(mp)==json,
+                        "restoring solo backup leaves hosted save intact");
+                    var priorCount = completed;
+                    m.ShouldFailWrites = true;
+                    bool failed=false;
+                    try { store.SaveRun(sample,true).GetAwaiter().GetResult(); }
+                    catch (Exception) { failed=true; }
+                    Check(completed==priorCount && failed,"failed native write did not report success");
+                    failed=false;
+                    try { store.SaveRun(individual,false).GetAwaiter().GetResult(); }
+                    catch (Exception) { failed=true; }
+                    Check(failed && completed==priorCount && m.ReadFile(solo)==recovery && m.ReadFile(mp)==json,
+                        "failed solo write preserves both native saves");
                 }
-                Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==2 && m.ReadFile(mp)==json,
-                    "restoring solo backup leaves hosted save intact");
-                var priorCount = completed;
-                m.ShouldFailWrites = true;
-                bool failed=false;
-                try { store.SaveRun(sample,true).GetAwaiter().GetResult(); }
-                catch (Exception) { failed=true; }
-                Check(completed==priorCount && failed,"failed native write did not report success");
-                failed=false;
-                try { store.SaveRun(individual,false).GetAwaiter().GetResult(); }
-                catch (Exception) { failed=true; }
-                Check(failed && completed==priorCount && m.ReadFile(solo)==recovery && m.ReadFile(mp)==json,
-                    "failed solo write preserves both native saves");
             }
             var serializer = typeof(NetMessageBus).GetMethod("SerializeMessage")!.MakeGenericMethod(type);
             object[] parameters = { (ulong)42,send,0 };
             var packet = (byte[])serializer.Invoke(bus,parameters)!;
             Check(bus.TryDeserializeMessage(packet,out var decoded,out var sender) && sender==42 &&
                 decoded?.GetType()==type && (string?)type.GetField("Id",f)!.GetValue(decoded)==id,
-                kind+" framed bus packet");
+                mode+" "+kind+" framed bus packet");
             var writer = new PacketWriter();
             writer.Reset();
             ((INetMessage)send).Serialize(writer);
@@ -197,9 +203,11 @@ static class GameChecks
             receive.Deserialize(reader);
             object? Read(string key) => type.GetField(key,f)!.GetValue(receive);
             Check((string?)Read("Id")==id && (string?)Read("Text")=="Node 3 · 回溯" &&
+                Read("Restore")?.ToString()==mode &&
+                (kind!="Offer" || (string?)Read("Destination")==new string('a',64)) &&
                 Read("Kind")?.ToString()==kind && (int)Read("Total")! == 3 &&
                 (kind!="Prepare" || Read("Save") is SerializableRun {StartTime:12345,CurrentActIndex:1}),
-                kind+" native packet round trip");
+                mode+" "+kind+" native packet round trip");
         }
     }
 }

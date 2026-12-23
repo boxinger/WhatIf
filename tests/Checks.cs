@@ -59,6 +59,7 @@ static class Checks
             Check(next.Read(d)[0] == 17, "ambiguous continuation cannot prune");
             Check(errors.Count == 2 && errors.Last() is InvalidDataException, "unknown files are reported");
             Check(next.Index.Run != store.Index.Run, "fresh run independent of seed");
+            BookmarkChecks.Run(fixture, snap);
             CleanupChecks.Run(fixture, snap);
             ModeChecks.Run(fs, snap);
             RewindGateChecks.Run();

@@ -13,7 +13,7 @@ WhatIf lets you revisit a map node in your current **Slay the Spire 2** run and 
 
 WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当时没选的那条路。单人可以直接回溯，联机时全员同意就能一起回去。
 
-**WhatIf 0.6.0** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
+**WhatIf 0.7.0** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
 
 ## Features / 功能
 
@@ -21,6 +21,8 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
   **自动检查点。** 游戏存档成功后，WhatIf 在本地保留副本。联机时由房主保存。
 - **Rewind across acts.** Pick a green node in this act or an earlier one. If both saves exist, choose between entering the room and finishing it.<br>
   **跨章节回溯。** 选择本章或前面章节的绿色节点。如果有两份存档，就能选择回到刚进入房间时，或完成房间后。
+- **Bookmark a route.** Choose a save phase and click ☆. Open ★ Bookmarks to edit a name, revisit another route or return to the previous saved position. Only the host manages multiplayer bookmarks.<br>
+  **标记路线。** 选择存档阶段后点击 ☆。打开 ★ 书签即可改名、恢复其他路线或返回上次切换前的存档点。联机书签由房主管理。
 - **Leave a fight early.** Request a rewind during combat without finishing the room or forcing a save. Unsaved turns are lost.<br>
   **战斗中回溯。** 无需打完当前房间，也不会强制存档。回溯后，未保存的回合进度会丢失。
 - **Unanimous votes.** The host proposes a rewind. A rejection, disconnect or 30-second vote timeout cancels it.<br>
@@ -30,14 +32,18 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 
 1. Close the game. If `mods/WhatIf` already exists, move it outside `mods` first. Everyone in a multiplayer run needs the same version.<br>
    退出游戏。如已有 `mods/WhatIf`，请先把该文件夹移出 `mods`。联机玩家须安装相同版本。
-2. Extract `WhatIf-0.6.0.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
-   将 `WhatIf-0.6.0.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
+2. Extract `WhatIf-0.7.0.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
+   将 `WhatIf-0.7.0.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
 3. Enable WhatIf in the game. Once a checkpoint exists, open **Esc → Rewind to Node**, choose an act and a green node, then confirm or request a vote.<br>
    在游戏中启用 WhatIf。生成检查点后，按 **Esc → 节点回溯**，选择章节和绿色节点，再确认回溯或发起投票。
 
 > **Back up important saves.** Rewinding can replace your active save. The first verified checkpoint of a new run triggers cleanup for that mode, account and profile.
 >
 > **请先备份重要存档。** 回溯可能改写当前存档。新局首个检查点通过校验后，会清理同一模式、账号和存档槽下的旧局归档。
+
+**Upgrading from v0.6.0** · Your current archive remains available. Everyone in a multiplayer session needs v0.7.0.
+
+**从 v0.6.0 升级** · 可继续使用现有归档。联机时所有玩家都需更新至 v0.7.0。
 
 **Upgrading from v0.5.1** · WhatIf now uses the game's ModStorage for checkpoints and recovery backups. You can continue your native save. Earlier checkpoints stay in the old folder and won't appear on the new map. Finish your run before upgrading if you still need them.
 
@@ -55,9 +61,9 @@ Install **.NET SDK 8 or later** and the Steam version of the game listed above. 
 .\install.ps1
 ```
 
-The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.6.0.zip`. The second previews the installation. The third installs the mod.
+The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.7.0.zip`. The second previews the installation. The third installs the mod.
 
-第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.6.0.zip`。第二条预览安装操作，第三条执行安装。
+第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.7.0.zip`。第二条预览安装操作，第三条执行安装。
 
 If Steam detection fails, set `STS2_GAME_DIR` to the game folder containing `release_info.json`, then rerun the commands.
 

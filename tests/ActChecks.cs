@@ -40,6 +40,7 @@ static class ActChecks
         save.VisitedMapCoords.Add(new(2,1));
         save.MapPointHistory.Add(new(){completed[0]});
         Check(Matches() && Matches(1), "previous act uses historical route, independent of live coordinates");
+        Check(ActHistory.ValidDestination(save,ids),"bookmark allows a different route in the same act");
         Check(!Matches(0), "same act still requires a matching route prefix");
         Check(ActHistory.Matches(save,0,ids,save.VisitedMapCoords,history), "same act matching route allowed");
         var json = SaveManager.ToJson(save);
@@ -66,9 +67,11 @@ static class ActChecks
         Check(layout!=ActHistory.Layout(save),"peer comparison detects different historical node types");
         wire.Points[0].PointType=MapPointType.Monster;
         save.VisitedMapCoords.Add(new(3,1));
+        Check(!ActHistory.ValidDestination(save,ids),"bookmarks reject missing map coordinates");
         Check(!Matches(), "missing historical coordinate rejected");
         save.VisitedMapCoords.RemoveAt(2);
         save.Acts[0].SavedMap=null;
+        Check(!ActHistory.ValidDestination(save,ids),"bookmarks reject missing destination map");
         Check(!Matches(), "missing previous act map rejected");
         save.Acts[0].SavedMap=wire;
         save.MapPointHistory[0][0]=Entry(MapPointType.Shop);
@@ -76,8 +79,10 @@ static class ActChecks
         save.MapPointHistory[0]=completed.ToList();
         save.CurrentActIndex=1;
         save.Acts[1].SavedMap=SampleMap();
+        Check(ActHistory.ValidDestination(save,ids),"bookmark can return to a later act");
         Check(Matches() && !Matches(0), "act 3 can rewind to act 2 but act 1 cannot jump forward");
         save.Acts[1].Id=ids[2];
+        Check(!ActHistory.ValidDestination(save,ids),"bookmark rejects different act model");
         Check(!Matches(), "different act model rejected at the same index");
         save.Acts[1].Id=ids[1];
         save.MapPointHistory[0].RemoveAt(0);

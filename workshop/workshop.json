@@ -1,8 +1,13 @@
 {
   "title": "WhatIf",
-  "visibility": "private",
-  "changeNote": "WhatIf v0.6.0 — Store checkpoints and recovery backups in ModStorage / 检查点和恢复备份改用 ModStorage",
-  "tags": [],
+  "visibility": "public",
+  "changeNote": "WhatIf v0.7.0 — Bookmarks and return to the previous route / 节点书签与返回上一条路线",
+  "tags": [
+    "Utility",
+    "QoL",
+    "English",
+    "Simplified Chinese"
+  ],
   "dependencies": [],
   "contentDescriptors": []
 }

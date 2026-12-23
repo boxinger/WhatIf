@@ -12,7 +12,7 @@ using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Logging;
 
 #if OFFLINE
-[assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.7.0.0")]
 [assembly: System.Reflection.AssemblyTitle(WhatIf.Entry.DisplayName)]
 [assembly: System.Reflection.AssemblyCompany("boxing")]
 [assembly: System.Reflection.AssemblyProduct(WhatIf.Entry.DisplayName)]

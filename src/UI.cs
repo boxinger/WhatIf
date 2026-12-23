@@ -9,7 +9,7 @@ using MegaCrit.Sts2.addons.mega_text;
 
 namespace WhatIf;
 
-internal static class UI
+internal static partial class UI
 {
     internal static string T(string en, string zh) =>
         LocManager.Instance?.Language is "zhs" or "zht" or "zh" or "zh_CN" ? zh : en;
@@ -152,7 +152,7 @@ internal static class UI
         return label;
     }
 
-    private static Button Btn(Node parent,string text,Action action,bool primary=false)
+    private static Button Btn(Node parent,string text,Action? action,bool primary=false)
     {
         var b = Add(parent,new Button {Text=text,CustomMinimumSize=new Vector2(0,44),
             SizeFlagsHorizontal=Control.SizeFlags.ExpandFill});
@@ -161,9 +161,12 @@ internal static class UI
         b.AddThemeStyleboxOverride("normal",Box(new Color(primary?"235446":"243947"),primary?Mint:new Color("63808a"),7));
         b.AddThemeStyleboxOverride("hover",Box(new Color("395967"),Gold,7));
         b.AddThemeStyleboxOverride("pressed",Box(new Color("1b3239"),Mint,7));
-        b.Pressed += () => { if (b.IsInsideTree() && b.IsVisibleInTree()) Safe(action); };
+        if (action != null) OnPress(b,action);
         return b;
     }
+
+    private static void OnPress(Button b, Action action) =>
+        b.Pressed += () => { if (b.IsInsideTree() && b.IsVisibleInTree()) Safe(action); };
 
     private static string Room(string name) => name switch
     {
@@ -270,9 +273,7 @@ internal static class UI
             Close();
             return;
         }
-        var page = pages[act];
-        var points = page.Points;
-        var map = page.Map;
+        var archive = Saves.Current ?? throw new InvalidOperationException("Archive unavailable");
         var box = Window(T("Rewind to Node","节点回溯"),true);
         selecting = true;
         escape = Close;
@@ -290,13 +291,28 @@ internal static class UI
             if (tab.Disabled) tab.TooltipText = T("No available checkpoints","暂无可用检查点");
             else if (index==act) tab.AddThemeColorOverride("font_color",Mint);
         }
+        Btn(tabs,T("★ Bookmarks","★ 书签"),()=>ShowAct(state,pages,-1),act<0);
+        bool Current() => archive == Saves.Current && state == RunManager.Instance.DebugOnlyGetState()
+            && Saves.CanManage && Session.Active == null && Session.CanRequestRewind();
+        IReadOnlyList<Bookmark>? marks = null;
+        try { marks = archive.Bookmarks(); }
+        catch (Exception e) { Entry.Error(e); }
+        if (act < 0)
+        {
+            ShowBookmarks(box,archive,marks,Current,()=>ShowAct(state,pages,-1),
+                ()=>ShowAct(state,pages,state.CurrentActIndex));
+            return;
+        }
+        var page = pages[act];
+        var points = page.Points;
+        var map = page.Map;
         var body = Add(box,new HBoxContainer());
         body.AddThemeConstantOverride("separation",20);
         var scroll = Add(body,new ScrollContainer {CustomMinimumSize=new Vector2(590,440),
             HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled});
         var plot = Add(scroll,new Control {MouseFilter=Control.MouseFilterEnum.Ignore});
         var sidebar = Add(body,new VBoxContainer {CustomMinimumSize=new Vector2(296,0)});
-        sidebar.AddThemeConstantOverride("separation",14);
+        sidebar.AddThemeConstantOverride("separation",9);
         LabelOf(sidebar,T($"ACT {act+1}",$"第 {act+1} 章"),20,Gold);
         LabelOf(sidebar,T("Green • saved   /   Gray • unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
         var detail = LabelOf(sidebar,points.Count==0 ? T("No checkpoints","暂无检查点") :
@@ -305,6 +321,29 @@ internal static class UI
         LabelOf(sidebar,T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),16,Gold);
         Checkpoint? selection = null;
         Button? selectedButton = null;
+        List<Checkpoint> group = new();
+        var stars = new Dictionary<MapCoord,Label>();
+        var marked = (marks ?? Array.Empty<Bookmark>()).Select(b=>b.CheckpointId).ToHashSet();
+        var toggle = Btn(sidebar,T("☆ Bookmark","☆ 添加书签"),null);
+        toggle.Disabled = true;
+        void ToggleBookmark()
+        {
+            if (!Current() || selection == null || marks == null) return;
+            var existing = marks.FirstOrDefault(b => b.CheckpointId == selection.Id);
+            if (existing != null)
+            {
+                EditMark(archive,existing,Current,()=>ShowAct(state,pages,act));
+                return;
+            }
+            var s = selection.Meta;
+            var name = T($"Act {s.Act+1} · {s.Floor}",$"第{s.Act+1}章 · {s.Floor}层") +
+                $" · {Room(s.Room)} · {Phase(s)}";
+            archive.AddBookmark(selection,name);
+            marks = archive.Bookmarks();
+            marked.Add(selection.Id);
+            stars[new MapCoord(s.Col,s.Row)].Show();
+            Choose(group.IndexOf(selection));
+        }
         var confirm = Btn(sidebar,Saves.Solo ? T("Rewind here","确认回溯") : T("Request rewind","确认并发起投票"),() =>
         {
             if (selection == null) return;
@@ -312,13 +351,22 @@ internal static class UI
             Session.Request(selection);
         },true);
         confirm.Disabled = true;
+        OnPress(toggle,ToggleBookmark);
         var cancel = Btn(sidebar,T("Back","返回"),Close);
         cancel.GrabFocus();
-        List<Checkpoint> group = new();
         void Choose(int index)
         {
             selection = group[index];
             detail.Text = Describe(selection.Meta);
+            toggle.Disabled = marks == null;
+            toggle.Text = marks == null ? T("Bookmarks unavailable","书签不可用") :
+                marked.Contains(selection.Id) ? T("★ Edit bookmark","★ 编辑书签") : T("☆ Bookmark","☆ 添加书签");
+            for (int i=0;i<group.Count;i++)
+            {
+                var cp = group[i];
+                history.SetItemText(i,(marked.Contains(cp.Id) ? "★ " : "") +
+                    $"{Phase(cp.Meta)}  {TimeSpan.FromSeconds(cp.Meta.Seconds):hh\\:mm\\:ss}");
+            }
             confirm.Disabled = false;
         }
         history.ItemSelected += i=>Choose((int)i);
@@ -348,6 +396,11 @@ internal static class UI
             b.AddThemeStyleboxOverride("normal",Box(new Color("205143"), current?Gold:Mint,4));
             b.AddThemeStyleboxOverride("disabled",Box(new Color("24333f"),new Color("435460"),4));
             b.AddThemeStyleboxOverride("hover",Box(new Color("366450"),Gold,4));
+            var star = LabelOf(b,"★",16,Gold);
+            star.MouseFilter = Control.MouseFilterEnum.Ignore;
+            star.Position = new Vector2(40,-9);
+            star.Visible = local.Any(cp=>marked.Contains(cp.Id));
+            stars[c] = star;
             b.Pressed += () =>
             {
                 selectedButton?.RemoveThemeColorOverride("font_color");
@@ -355,8 +408,7 @@ internal static class UI
                 b.AddThemeColorOverride("font_color",Gold);
                 group = local;
                 history.Clear();
-                foreach (var cp in local)
-                    history.AddItem($"{Phase(cp.Meta)}  {TimeSpan.FromSeconds(cp.Meta.Seconds):hh\\:mm\\:ss}");
+                foreach (var cp in local) history.AddItem(Phase(cp.Meta));
                 history.Disabled = local.Count < 2;
                 int initial = Math.Max(0,local.FindIndex(p=>p.Meta.Phase=="Entry"));
                 history.Select(initial);

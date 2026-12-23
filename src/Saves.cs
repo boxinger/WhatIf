@@ -141,33 +141,51 @@ internal static class Saves
         return result.SaveData;
     }
 
-    internal static SerializableRun ReadSnapshot(Checkpoint cp)
+    internal static SerializableRun ReadSnapshot(Checkpoint cp, RestoreKind kind = RestoreKind.Rewind)
     {
-        var save = Decode(Current!.ReadActive(cp));
+        var save = Decode(Current!.ReadTarget(cp,kind));
         var pos = save.VisitedMapCoords.Last();
-        if (cp.Meta.Version != Version || save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>()
+        if (cp.Meta.Version != Version || cp.Meta.Schema != save.SchemaVersion ||
+            cp.Meta.Phase != (save.PreFinishedRoom == null ? "Entry" : "After") ||
+            save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>()
             || Identity(save) != Current.Index.Identity || save.CurrentActIndex != cp.Meta.Act ||
             pos.col != cp.Meta.Col || pos.row != cp.Meta.Row)
             throw new InvalidDataException("Incompatible target");
         return save;
     }
 
-    internal static SerializableRun Target(Checkpoint cp)
+    internal static SerializableRun Target(Checkpoint cp, RestoreKind kind)
     {
-        var save = ReadSnapshot(cp);
+        var save = ReadSnapshot(cp,kind);
         return Solo ? save : RunManager.CanonicalizeSave(save, RunManager.Instance.NetService.NetId);
     }
 
     internal static long StartTime => (long)AccessTools.Field(typeof(RunManager), "_startTime").GetValue(RunManager.Instance)!;
 
-    internal static void Validate(SerializableRun save, RunState origin, long? startTime)
+    internal static Checkpoint? ReturnOrigin(RunState origin) =>
+        Current!.FindOrigin(cp =>
+        {
+            var save = ReadSnapshot(cp);
+            Validate(save,origin,StartTime);
+            if (!ActHistory.ValidDestination(save,origin.Acts.Select(a=>a.Id).ToArray()))
+                throw new InvalidDataException("Origin lacks a restorable map");
+        });
+
+    internal static void Validate(SerializableRun save, RunState origin, long? startTime,
+        RestoreKind kind = RestoreKind.Rewind)
     {
+        var ids = origin.Acts.Select(a=>a.Id).ToArray();
+        bool validRoute = kind switch
+        {
+            RestoreKind.Rewind => ActHistory.Matches(save,origin.CurrentActIndex,ids,
+                origin.VisitedMapCoords,origin.MapPointHistory),
+            RestoreKind.Bookmark or RestoreKind.Return => ActHistory.ValidDestination(save,ids),
+            _ => false
+        };
         if ((startTime.HasValue && save.StartTime != startTime) || save.SerializableRng.Seed != origin.Rng.StringSeed ||
             !origin.Players.Select(p=>p.NetId).OrderBy(x=>x).SequenceEqual(save.Players.Select(p=>p.NetId).OrderBy(x=>x)) ||
             save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>() ||
-            save.GameMode != origin.GameMode ||
-            !ActHistory.Matches(save, origin.CurrentActIndex, origin.Acts.Select(a=>a.Id).ToArray(),
-                origin.VisitedMapCoords, origin.MapPointHistory))
+            save.GameMode != origin.GameMode || !validRoute)
             throw new InvalidDataException("Incompatible run or party");
     }
 

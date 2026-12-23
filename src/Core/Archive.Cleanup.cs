@@ -15,7 +15,7 @@ internal sealed partial class Archive
         name.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static bool OwnedFile(string name) =>
-        name is "recovery.snapshot" or "recovery.sha256" ||
+        name is "bookmarks.json" or "recovery.snapshot" or "recovery.sha256" ||
         (name.Length > KeyLength && IsKey(name[..KeyLength]) && name[KeyLength..] is ".snapshot" or ".json");
 
     private void CleanOldRuns(bool discover)

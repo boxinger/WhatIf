@@ -33,7 +33,22 @@ internal static class ActHistory
             if (count > 0 && !save.MapPointHistory[i].Select(p=>p.MapPointType)
                 .SequenceEqual(history[i].Take(count).Select(p=>p.MapPointType))) return false;
         }
-        var map = save.Acts[act].SavedMap;
+        return ValidMap(save);
+    }
+
+    // Bookmarks can be on a sibling branch or in a later act. Check the destination
+    // against its own saved map, never the route or map of the branch being left.
+    internal static bool ValidDestination(SerializableRun save, IReadOnlyList<ModelId> actIds)
+    {
+        int act = save.CurrentActIndex;
+        return act >= 0 && act < actIds.Count && act < save.Acts.Count &&
+            save.Acts.Take(act+1).Select(a=>a.Id).SequenceEqual(actIds.Take(act+1)) &&
+            save.VisitedMapCoords.Count > 0 && ValidMap(save);
+    }
+
+    private static bool ValidMap(SerializableRun save)
+    {
+        var map = save.Acts[save.CurrentActIndex].SavedMap;
         if (map?.StartingPoint == null || map.BossPoint == null || map.Points == null ||
             map.GridWidth <= 0 || map.GridHeight <= 0 || (long)map.GridWidth * map.GridHeight > 65536)
             return false;

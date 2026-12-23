@@ -69,7 +69,7 @@ internal static class Reload
         return restored;
     }
 
-    internal static async Task Solo(Checkpoint point)
+    internal static async Task Solo(Checkpoint point, RestoreKind kind)
     {
         SerializableRun? backup = null;
         int profile = -1;
@@ -104,10 +104,11 @@ internal static class Reload
                 if (status == Readiness.Ready) break;
             }
             UI.Wait();
-            var target = Saves.Target(point);
-            Saves.Validate(target, origin, Saves.StartTime);
+            var target = Saves.Target(point,kind);
+            Saves.Validate(target, origin, Saves.StartTime,kind);
             var state = RunState.FromSerializable(target);
             backup = Saves.Backup(target, origin, null);
+            var back = Saves.ReturnOrigin(origin);
 
             committed = Saves.Switching = true;
             StopRun(game, rm, false);
@@ -118,7 +119,7 @@ internal static class Reload
             Verify(state, target);
             if (!Saves.Solo || profile != SaveManager.Instance.CurrentProfileId || Saves.Current != archive)
                 throw new InvalidOperationException("Profile changed");
-            archive.Select(point);
+            archive.CommitRestore(point,kind,back);
             Entry.Info("Single-player rewind completed");
         }
         catch (Exception ex)

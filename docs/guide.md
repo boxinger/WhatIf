@@ -32,9 +32,23 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.6.0 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.7.0 on every machine before playing together.
 
-历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.6.0。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.7.0。
+
+### Bookmarks and return / 书签与返回
+
+Choose a green node and its save phase, then click **☆ Bookmark**. The star on a map node means at least one phase is marked. Check the phase list for the exact save. A bookmark points to an existing snapshot. Creating one during a fight does not save the current turn.
+
+选择绿色节点及存档阶段，点击 **☆ 添加书签**。地图星标表示该节点至少有一个阶段已标记，具体存档请查看阶段列表。书签引用已有快照，战斗中添加书签不会保存当前回合。
+
+Open **★ Bookmarks → Edit** to rename or remove a mark. Removing it leaves the snapshot on disk but can make an abandoned route inaccessible. **Restore** shows the destination before switching. The map still shows only the active route. In multiplayer the host manages marks locally and all players must approve each restore.
+
+打开 **★ 书签 → 编辑** 可改名或移除。移除后快照仍保留，但可能无法再访问已放弃的路线。点击 **恢复** 可在切换前确认目标。地图仍只显示当前路线。联机时由房主管理书签，每次恢复都需全员同意。
+
+**Return to previous checkpoint** remembers one position. Rewind from E to C, play to G, then return to E. Using Return again takes you to G. Cancelling a vote preserves the previous shortcut. When reloading the same checkpoint, the existing shortcut stays in place. New runs clear both marks and the shortcut for that slot.
+
+**返回上次切换前** 只保留一个位置。从 E 回到 C，打到 G 后可以返回 E，再使用一次就回到 G。取消投票或重新加载同一检查点会保留原来的快捷返回点。同一存档槽开启新局后会清理书签和返回点。
 
 ### Unfinished rooms / 未完成的房间
 
@@ -56,13 +70,14 @@ The solo player or host archives complete native saves locally. You can select r
 
 单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
-WhatIf v0.6.0 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
+WhatIf v0.7.0 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
 
-WhatIf v0.6.0 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
+WhatIf v0.7.0 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
 
 ```text
 <slot>/
   current.json
+  <run>-bookmarks.json
   <run>-owner
   <run>-<checkpoint>.json
   <run>-<checkpoint>.snapshot
@@ -74,7 +89,11 @@ A slot starts with `s` for solo or `m` for a hosted game, followed by the accoun
 
 存档槽名称以 `s`（单人）或 `m`（房主）开头，后接十六进制的账号和档案 ID。文件名使用短标识以满足游戏的 72 字符限制，元数据保留完整 GUID。写入失败时会记录错误，不会回退到全局目录。
 
-Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.6.0 comes from the next successful room save.
+v0.6.0 archives open with an empty bookmark list. The return point is written together with the active head in `current.json`. A damaged bookmark list disables bookmark editing while ordinary rewinds remain available.
+
+v0.6.0 归档初始书签为空。返回点与当前检查点一起写入 `current.json`。书签列表损坏时会禁用书签编辑，仍可正常回溯。
+
+Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.7.0 comes from the next successful room save.
 
 升级后，v0.5.1 在 `%LOCALAPPDATA%\WhatIf` 中的检查点保持原样，不会自动导入或清理。仍需旧节点时，请先用 v0.5.1 完成本局。用新版继续原版存档时，下次房间存档成功后才会出现第一个新检查点。
 
@@ -124,6 +143,8 @@ The installer stops if `mods/WhatIf` already exists. The ZIP includes the manife
 |---|---|
 | src/Entry.cs | Version guard and Harmony startup / 版本检查与补丁加载 |
 | src/Saves.cs | Run identity, async save observation / 游戏局识别及异步存档监听 |
+| src/Core/Archive.Bookmarks.cs | Bookmark storage, target authorization and return point / 书签存储、目标校验与返回点 |
+| src/UI.Bookmarks.cs | Bookmark editor and restore confirmation / 书签编辑和恢复确认 |
 | src/Core/Archive.cs | Immutable payloads, branch pointer, ownership checks / 快照、分支、归属检查 |
 | src/Core/Archive.Cleanup.cs | Old run discovery and cleanup retries / 旧局扫描与清理重试 |
 | src/Core/ActHistory.cs | Saved maps, route validation and layout comparison / 历史地图、路线校验与布局比对 |
@@ -143,6 +164,9 @@ In multiplayer, the transfer sends a native SerializableRun inside a custom mess
 
 ## Live acceptance checklist / 游戏内验收
 
+- [ ] Bookmark two phases of one room, rename and restart. Remove one and check the other. 标记同房间两个阶段，改名并续局，删除其中一个并核对另一个。
+- [ ] Bookmark E in Act 2. Rewind to Act 1, play to G, restore E and return to G twice. Check route, rewards, next room and both maps. 第二章标记 E，回第一章走到 G，恢复 E 并往返两次，核对路线、奖励、下个房间与地图。
+- [ ] In multiplayer, veto a bookmark restore and check the shortcut. Then approve it and return together. 联机否决一次书签恢复并检查返回点，再全员同意并一起返回。
 - [ ] On a test profile, save twice, restart the game and continue. Check that both nodes remain selectable and that the legacy folder is unchanged. 使用测试档保存两次，重启游戏并续局。确认两个节点仍可选，旧版目录未变动。
 
 - [ ] Solo and multiplayer, go from Act 3 to Act 1 during combat. Check the target, map, music, rewards and next fight. 单人及多人从第三章战斗回到第一章，核对落点、地图、音乐、奖励和下一场战斗。
