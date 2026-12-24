@@ -1,7 +1,7 @@
 {
   "title": "WhatIf",
   "visibility": "public",
-  "changeNote": "WhatIf v0.7.0 — Bookmarks and return to the previous route / 节点书签与返回上一条路线",
+  "changeNote": "WhatIf v0.7.1 — Added room icons to the rewind map and fixed their size and alignment / 回溯地图新增房间图标，修正图标大小和位置",
   "tags": [
     "Utility",
     "QoL",

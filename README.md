@@ -13,7 +13,7 @@ WhatIf lets you revisit a map node in your current **Slay the Spire 2** run and 
 
 WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当时没选的那条路。单人可以直接回溯，联机时全员同意就能一起回去。
 
-**WhatIf 0.7.0** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
+**WhatIf 0.7.1** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
 
 ## Features / 功能
 
@@ -32,8 +32,8 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 
 1. Close the game. If `mods/WhatIf` already exists, move it outside `mods` first. Everyone in a multiplayer run needs the same version.<br>
    退出游戏。如已有 `mods/WhatIf`，请先把该文件夹移出 `mods`。联机玩家须安装相同版本。
-2. Extract `WhatIf-0.7.0.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
-   将 `WhatIf-0.7.0.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
+2. Extract `WhatIf-0.7.1.zip` into the game’s `mods` folder. Check that `mods/WhatIf/` directly contains `WhatIf.dll` and `WhatIf.json`.<br>
+   将 `WhatIf-0.7.1.zip` 解压到游戏目录下的 `mods`，确认 `WhatIf.dll` 和 `WhatIf.json` 直接位于 `mods/WhatIf/` 下。
 3. Enable WhatIf in the game. Once a checkpoint exists, open **Esc → Rewind to Node**, choose an act and a green node, then confirm or request a vote.<br>
    在游戏中启用 WhatIf。生成检查点后，按 **Esc → 节点回溯**，选择章节和绿色节点，再确认回溯或发起投票。
 
@@ -41,9 +41,9 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 >
 > **请先备份重要存档。** 回溯可能改写当前存档。新局首个检查点通过校验后，会清理同一模式、账号和存档槽下的旧局归档。
 
-**Upgrading from v0.6.0** · Your current archive remains available. Everyone in a multiplayer session needs v0.7.0.
+**Upgrading from v0.6.0** · Your current archive remains available. Everyone in a multiplayer session needs v0.7.1.
 
-**从 v0.6.0 升级** · 可继续使用现有归档。联机时所有玩家都需更新至 v0.7.0。
+**从 v0.6.0 升级** · 可继续使用现有归档。联机时所有玩家都需更新至 v0.7.1。
 
 **Upgrading from v0.5.1** · WhatIf now uses the game's ModStorage for checkpoints and recovery backups. You can continue your native save. Earlier checkpoints stay in the old folder and won't appear on the new map. Finish your run before upgrading if you still need them.
 
@@ -61,9 +61,9 @@ Install **.NET SDK 8 or later** and the Steam version of the game listed above. 
 .\install.ps1
 ```
 
-The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.7.0.zip`. The second previews the installation. The third installs the mod.
+The first command compiles the mod, runs offline tests and creates `out/WhatIf-0.7.1.zip`. The second previews the installation. The third installs the mod.
 
-第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.7.0.zip`。第二条预览安装操作，第三条执行安装。
+第一条命令编译模组、运行离线测试并生成 `out/WhatIf-0.7.1.zip`。第二条预览安装操作，第三条执行安装。
 
 If Steam detection fails, set `STS2_GAME_DIR` to the game folder containing `release_info.json`, then rerun the commands.
 

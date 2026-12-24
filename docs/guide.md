@@ -32,9 +32,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.7.0 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.7.1 on every machine before playing together.
 
-历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.7.0。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.7.1。
 
 ### Bookmarks and return / 书签与返回
 
@@ -70,9 +70,9 @@ The solo player or host archives complete native saves locally. You can select r
 
 单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
-WhatIf v0.7.0 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
+WhatIf v0.7.1 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
 
-WhatIf v0.7.0 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
+WhatIf v0.7.1 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
 
 ```text
 <slot>/
@@ -93,7 +93,7 @@ v0.6.0 archives open with an empty bookmark list. The return point is written to
 
 v0.6.0 归档初始书签为空。返回点与当前检查点一起写入 `current.json`。书签列表损坏时会禁用书签编辑，仍可正常回溯。
 
-Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.7.0 comes from the next successful room save.
+Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.7.1 comes from the next successful room save.
 
 升级后，v0.5.1 在 `%LOCALAPPDATA%\WhatIf` 中的检查点保持原样，不会自动导入或清理。仍需旧节点时，请先用 v0.5.1 完成本局。用新版继续原版存档时，下次房间存档成功后才会出现第一个新检查点。
 
