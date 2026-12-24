@@ -171,7 +171,8 @@ internal static partial class UI
     private static string Room(string name) => name switch
     {
         "Monster"=>T("Combat","战斗"), "Elite"=>T("Elite","精英"), "Boss"=>T("Boss","首领"),
-        "Event"=>T("Event","事件"), "Shop"=>T("Shop","商店"), "RestSite"=>T("Rest","休息处"),
+        "Event"=>T("Event","事件"), "Unknown"=>T("Unknown event","未知事件"),
+        "Shop"=>T("Shop","商店"), "RestSite"=>T("Rest","休息处"),
         "Treasure"=>T("Treasure","宝箱"), "Ancient"=>T("Ancient","先古之民"), _=>T("Unknown","未知")
     };
     private static string Phase(Snapshot s) => s.Phase=="Entry" ? T("Entry","进入节点") : T("After room","完成阶段");
@@ -314,13 +315,13 @@ internal static partial class UI
         var sidebar = Add(body,new VBoxContainer {CustomMinimumSize=new Vector2(296,0)});
         sidebar.AddThemeConstantOverride("separation",9);
         LabelOf(sidebar,T($"ACT {act+1}",$"第 {act+1} 章"),20,Gold);
-        LabelOf(sidebar,T("Green • saved   /   Gray • unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
+        LabelOf(sidebar,T("Mint · saved    Gray · unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
+        LabelOf(sidebar,T("Gold ring · here    ★ · bookmark","金环 · 当前位置    ★ · 书签"),16,Gold);
         var detail = LabelOf(sidebar,points.Count==0 ? T("No checkpoints","暂无检查点") :
             T("Select a saved node","请选择已保存的节点"),19);
         var history = Add(sidebar,new OptionButton {CustomMinimumSize=new Vector2(0,42),Disabled=true});
         LabelOf(sidebar,T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),16,Gold);
         Checkpoint? selection = null;
-        Button? selectedButton = null;
         List<Checkpoint> group = new();
         var stars = new Dictionary<MapCoord,Label>();
         var marked = (marks ?? Array.Empty<Bookmark>()).Select(b=>b.CheckpointId).ToHashSet();
@@ -375,37 +376,37 @@ internal static partial class UI
             .Append(map.SecondBossMapPoint).OfType<MapPoint>().DistinctBy(p=>p.coord).ToList();
         int minCol=nodes.Min(p=>p.coord.col), maxCol=nodes.Max(p=>p.coord.col);
         int minRow=nodes.Min(p=>p.coord.row), maxRow=nodes.Max(p=>p.coord.row);
-        Vector2 Pos(MapCoord c) => new(42+(c.col-minCol)*482f/Math.Max(1,maxCol-minCol),32+(maxRow-c.row)*66);
-        plot.CustomMinimumSize = new Vector2(564,(maxRow-minRow)*66+68);
+        Vector2 Pos(MapCoord c) => new(minCol==maxCol ? 282 : 42+(c.col-minCol)*480f/(maxCol-minCol),
+            44+(maxRow-c.row)*72);
+        plot.CustomMinimumSize = new Vector2(564,(maxRow-minRow)*72+88);
+        var icons = new Dictionary<MapPointType,Texture2D?>();
+        var choices = new ButtonGroup { AllowUnpress=false };
         foreach (var node in nodes)
         foreach (var child in node.Children)
         {
             var visited = page.Route;
             bool used = visited.Zip(visited.Skip(1)).Any(pair=>pair.First==node.coord && pair.Second==child.coord);
-            Add(plot,new Line2D {Points=new[]{Pos(node.coord),Pos(child.coord)},Width=used?4:2,
-                DefaultColor=used?new Color("76ae99"):new Color("364c56")});
+            var from = Pos(node.coord);
+            var to = Pos(child.coord);
+            var direction = from.DirectionTo(to);
+            from += direction*(MapIcons.Diameter(node.PointType)/2f+3);
+            to -= direction*(MapIcons.Diameter(child.PointType)/2f+3);
+            if ((to-from).Dot(direction) > 0)
+                Add(plot,new Line2D {Points=new[]{from,to},Width=used?3:2,Antialiased=true,
+                    DefaultColor=used?new Color("76ae99"):new Color("364c56")});
         }
         foreach (var node in nodes)
         {
             var c = node.coord;
             var local = points.Where(p=>p.Meta.Row==c.row && p.Meta.Col==c.col).ToList();
             var current = act==state.CurrentActIndex && state.CurrentMapCoord==c;
-            var label = local.Count>0 ? local[0].Meta.Floor.ToString() : "·";
-            var b = Add(plot,new Button {Text=current?"["+label+"]":label,Disabled=local.Count==0,
-                Position=Pos(c)-new Vector2(27,21),Size=new Vector2(54,42),TooltipText=Room(node.PointType.ToString())});
-            b.AddThemeStyleboxOverride("normal",Box(new Color("205143"), current?Gold:Mint,4));
-            b.AddThemeStyleboxOverride("disabled",Box(new Color("24333f"),new Color("435460"),4));
-            b.AddThemeStyleboxOverride("hover",Box(new Color("366450"),Gold,4));
-            var star = LabelOf(b,"★",16,Gold);
-            star.MouseFilter = Control.MouseFilterEnum.Ignore;
-            star.Position = new Vector2(40,-9);
+            var type = node.PointType;
+            if (!icons.TryGetValue(type,out var icon)) icons[type] = icon = LoadMapIcon(type);
+            var b = MapButton(plot,choices,Pos(c),type,icon,current,local.FirstOrDefault(),out var star);
             star.Visible = local.Any(cp=>marked.Contains(cp.Id));
             stars[c] = star;
             b.Pressed += () =>
             {
-                selectedButton?.RemoveThemeColorOverride("font_color");
-                selectedButton=b;
-                b.AddThemeColorOverride("font_color",Gold);
                 group = local;
                 history.Clear();
                 foreach (var cp in local) history.AddItem(Phase(cp.Meta));

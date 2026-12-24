@@ -25,6 +25,22 @@ static class ActChecks
 
     public static void Run(MegaCrit.Sts2.Core.Modding.ModStorage fs)
     {
+        foreach (var (type,icon) in new[]
+        {
+            (MapPointType.Unknown,"map_unknown"), (MapPointType.RestSite,"map_rest"),
+            (MapPointType.Monster,"map_monster"), (MapPointType.Elite,"map_elite"),
+            (MapPointType.Treasure,"map_chest"), (MapPointType.Shop,"map_shop")
+        })
+            Check(MapIcons.NativePath(type)?.EndsWith("/map/icons/"+icon+".tres",StringComparison.Ordinal)==true,
+                "native map icon for "+type);
+        Check(MapIcons.NativePath(MapPointType.Boss)==null && MapIcons.NativePath(MapPointType.Ancient)==null &&
+            MapIcons.NativePath(MapPointType.Unassigned)==null,"special nodes avoid native travel scenes");
+        Check(Enum.GetValues<MapPointType>().Where(t=>t!=MapPointType.Unassigned).Select(MapIcons.Shape)
+            .Distinct().Count()==8,"each room type has its own fallback silhouette");
+        Check(MapIcons.Shape(MapPointType.Unassigned)==MapIcons.Shape(MapPointType.Unknown) &&
+            MapIcons.Diameter(MapPointType.Boss)>MapIcons.Diameter(MapPointType.Elite),
+            "unknown type fallback and larger boss marker");
+
         var ids = new[]{ new ModelId("ACT","FIRST"), new ModelId("ACT","SECOND"), new ModelId("ACT","THIRD") };
         MapPointHistoryEntry Entry(MapPointType type) => new(){MapPointType=type};
         var completed = new[]{Entry(MapPointType.Ancient),Entry(MapPointType.Monster),Entry(MapPointType.Boss),Entry(MapPointType.Boss)};
