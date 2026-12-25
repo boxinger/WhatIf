@@ -4,6 +4,19 @@
 WhatIf saves a checkpoint whenever the game saves your run. Go back to a fork in the map and try the other path, on your own or with friends.
 每次游戏成功存档，WhatIf 都会创建一个检查点。无论是独自爬塔，还是和朋友联机，都可以回到岔路口，试试当时没选的那条路。
 
+[h2]WhatIf in action / 实机演示[/h2]
+[b]Take the other path.[/b] Rewind from combat and head to a rest site instead.
+[b]换条路走。[/b] 从战斗中回溯到岔路口，这次去篝火休整。
+[img]https://raw.githubusercontent.com/boxinger/WhatIf/main/docs/assets/workshop/choose-a-different-path.gif[/img]
+
+[b]Rethink a card pick.[/b] Go back to an earlier reward and pick a different card for your deck.
+[b]重新选牌。[/b] 回到之前的战斗奖励界面，换一张牌加入牌组。
+[img]https://raw.githubusercontent.com/boxinger/WhatIf/main/docs/assets/workshop/rewind-to-a-previous-node.gif[/img]
+
+[b]Three shops ahead and no gold left?[/b] You gave up all your gold for Silken Tress. Now that you’ve seen the map, go back to Neow and reconsider.
+[b]前面有三家商店，手里却一枚金币也没有？[/b] 刚用全部金币换了华美发束，看完地图就后悔了。回到涅奥面前，再选一次。
+[img]https://raw.githubusercontent.com/boxinger/WhatIf/main/docs/assets/workshop/try-a-different-decision.gif[/img]
+
 [h2]Rewind to a node / 节点回溯[/h2]
 Open [b]Esc → Rewind to Node[/b] and pick a green node in this act or an earlier one. If both checkpoints exist, choose whether to return to the start or the end of the room.
 按 [b]Esc → 节点回溯[/b]，选择本章或之前章节的绿色节点。如果同一房间有两个检查点，你可以回到刚进门时，也可以回到完成房间后。

@@ -15,6 +15,13 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 
 **WhatIf 0.7.1** · Windows / Steam · Slay the Spire 2 **v0.115.0** · [MITNC-1.0](LICENSE)
 
+## WhatIf in action / 实机演示
+
+**Take the other path.** Rewind from combat and head to a rest site instead.<br>
+**换条路走。** 从战斗中回溯到岔路口，这次去篝火休整。
+
+![Rewind from combat and choose a rest site / 从战斗回溯，改走篝火路线](docs/assets/workshop/choose-a-different-path.gif)
+
 ## Features / 功能
 
 - **Automatic checkpoints.** WhatIf saves a local copy after the game saves successfully. The host keeps the copies in multiplayer.<br>
@@ -48,6 +55,18 @@ WhatIf 让你回到《杀戮尖塔 2》本局走过的地图节点，试试当�
 **Upgrading from v0.5.1** · WhatIf now uses the game's ModStorage for checkpoints and recovery backups. You can continue your native save. Earlier checkpoints stay in the old folder and won't appear on the new map. Finish your run before upgrading if you still need them.
 
 **从 v0.5.1 升级** · 检查点和恢复备份现已转入游戏提供的 ModStorage。原版存档可以继续，旧版检查点保留在原目录，不会出现在新版回溯地图上。如果还想使用旧节点，建议打完本局再升级。
+
+## More examples / 更多演示
+
+**Rethink a card pick.** Go back to an earlier reward and pick a different card for your deck.<br>
+**重新选牌。** 回到之前的战斗奖励界面，换一张牌加入牌组。
+
+![Choose a card from an earlier reward / 回到之前的奖励界面选牌](docs/assets/workshop/rewind-to-a-previous-node.gif)
+
+**Three shops ahead and no gold left?** You gave up all your gold for Silken Tress. Now that you’ve seen the map, go back to Neow and reconsider.<br>
+**前面有三家商店，手里却一枚金币也没有？** 刚用全部金币换了华美发束，看完地图就后悔了。回到涅奥面前，再选一次。
+
+![Mark three shops and rewind to Neow with 99 gold restored / 标出三家商店，回到涅奥面前，恢复 99 金币](docs/assets/workshop/try-a-different-decision.gif)
 
 ## Build from source / 从源码编译
 
