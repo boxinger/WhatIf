@@ -1,7 +1,7 @@
 {
   "title": "WhatIf",
   "visibility": "public",
-  "changeNote": "WhatIf v0.8.0 — Retry from a saved node or bookmark after a solo defeat. The original loss stays in run history. / 单人战败后可从已保存的节点或书签重试，原有失败战绩保留。",
+  "changeNote": "WhatIf v0.8.1 — Instant Combat Rewind. Rewind during enemy attacks or card effects without waiting for your next turn. Multiplayer still requires unanimous approval. / 战斗即时回溯。敌人攻击或卡牌效果结算时即可回溯，无需等到自己的下一回合。联机仍需全员同意。",
   "tags": [
     "Utility",
     "QoL",

@@ -18,13 +18,13 @@ Experimental mod for **Slay the Spire 2 v0.115.0** on Windows Steam. Supports si
 
    开始或继续允许存档的标准游戏。已有检查点后，即使当前房间尚未完成或战斗仍在进行，也可以申请回溯。若正在选择目标，请先退出选择。单人玩家或房主按 **Esc → 节点回溯**。绿色节点有检查点，方括号标明当前节点。选择目标和存档阶段。只能回到 Mod 实际记录过的检查点。
 
-2. **Solo** — Choose Rewind here. You can cancel in the picker or while waiting for an action to finish. The mod verifies the target and backs up the latest native save before switching scenes. If loading fails after the switch begins, it attempts to return to the menu and restore the previous save for Continue.
+2. **Solo** — Choose Rewind here. You can cancel in the picker or while waiting for a save. The mod verifies the target and backs up the latest native save before interrupting combat. If loading fails after the switch begins, it attempts to return to the menu and restore the previous save for Continue.
 
-   **单人** — 点击「确认回溯」，无需投票。选择节点时或等待动作结束时可取消。切换场景前会验证目标并备份最近的原版存档。如果开始切换后加载失败，Mod 会尝试返回主菜单并恢复之前的存档，以便续局。
+   **单人** — 点击「确认回溯」，无需投票。选择节点或等待存档时可取消。中断战斗前会验证目标并备份最近的原版存档。如果开始切换后加载失败，Mod 会尝试返回主菜单并恢复之前的存档，以便续局。
 
-3. **Multiplayer** — The host requests a rewind. Every other player must agree within 30 seconds. After unanimous agreement, each machine must finish pending actions and acknowledge readiness. A veto, timeout, disconnect or failed preparation cancels the request. A failure after the switch starts may disconnect the party. The host attempts to restore the last save for manual continuation.
+3. **Multiplayer** — The host requests a rewind. Every other player must agree within 30 seconds. Combat can continue during the vote. The party interrupts combat only after all players agree and every machine validates the checkpoint. A veto, timeout, disconnect or failed preparation cancels the request. A failure after the switch starts may disconnect the party. The host attempts to restore the last save for manual continuation.
 
-   **多人** — 房主发起申请，其他玩家须在 30 秒内全员同意。全票通过后，每台机器需完成动作结算并确认就绪。拒绝、超时、掉线或准备失败会取消申请。开始切换后若发生故障，可能断开连接。房主会尝试恢复切换前的存档，以便手动续局。
+   **多人** — 房主发起申请，其他玩家须在 30 秒内全员同意。投票期间战斗仍可能继续。全票通过且各端验证检查点后才会中断战斗。拒绝、超时、掉线或准备失败会取消申请。开始切换后若发生故障，可能断开连接。房主会尝试恢复切换前的存档，以便手动续局。
 
 ### Retry after defeat / 战败重试
 
@@ -42,9 +42,9 @@ The tabs above the map open on the current act. To return from Act 3 to Act 1, c
 
 地图上方的标签默认选中当前章节。从第三章回到第一章时，先选第一章，再选绿色节点。确认前核对章节、楼层和存档阶段。联机投票也会显示这些信息。读档成功后，原第二、三章的检查点保留在磁盘上，但从选择器中隐藏。再次进入第二章时，新路线接在所选检查点之后。
 
-Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.8.0 on every machine before playing together.
+Each past act uses its newest compatible snapshot to reconstruct a read-only map. Future acts and acts without a compatible map are disabled. Install v0.8.1 on every machine before playing together.
 
-历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.8.0。
+历史章节使用该章最近一份兼容快照还原只读地图。尚未到达或缺少可用地图的章节不可选。联机前请全员更新至 v0.8.1。
 
 ### Bookmarks and return / 书签与返回
 
@@ -66,9 +66,9 @@ Rewinding discards unsaved room progress. The mod copies the last compatible nat
 
 回溯会放弃房间内未保存的进度。Mod 只复制已有的兼容原版存档用于故障恢复，不强制保存即将放弃的房间。原版自动存档照常进行，读档可能将活动存档改为所选检查点。故障恢复最多回到此前的原版存档时机，无法恢复未保存的战斗回合。
 
-Preparation waits up to 30 seconds for two consecutive idle frames. In combat, wait for the player turn. Scene transitions, targeting, pending defeat and end screens block requests. If a card or effect needs input, cancel the wait, finish the choice and retry. A multiplayer vote has its own 30-second timer. The vote overlay blocks gameplay shortcuts but ongoing effects can still resolve.
+In combat you can rewind during an enemy turn or card effect. Preparation waits up to 30 seconds for save writes, combat setup, network synchronization or pending actions outside combat. Finish targeting first. Scene changes, pending defeat and combat settlement can block or cancel a rewind.
 
-准备阶段最多等待 30 秒，需要连续两帧没有待处理动作。战斗中还要等到玩家回合。切换场景、选择目标、即将进入死亡结算和终局画面期间无法申请。如果某个效果需要手动选择，请取消等待、完成选择再重试。多人投票有独立的 30 秒计时。投票界面会拦截游戏快捷键，已开始的效果仍可继续结算。
+敌方回合或卡牌效果结算时也可以回溯。准备阶段最多等待 30 秒，等待存档写入、战斗初始化、联机同步或非战斗房间中未完成的操作。若正在选择目标，请先结束选择。切换场景、即将战败及战斗结束结算可能阻止或取消回溯。
 
 If recovery is needed, check the save before starting a new run. To uninstall, close the game and move only the WhatIf folder outside mods.
 
@@ -80,9 +80,9 @@ The solo player or host archives complete native saves locally. You can select r
 
 单人玩家或房主在本机归档完整原版存档。可选择本局活动路线中各章节的房间存档点，无法定位到任意回合或动画帧。回撤后更新当前分支，旧分支保留到清理时。账号进度、解锁和成就不随之回退。
 
-WhatIf v0.8.0 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
+WhatIf v0.8.1 uses `ModStorage.For("WhatIf")` for all archive operations. The game chooses the account-specific location. To find a backup on Windows, look under the game's user data for `mod_data/whatif-114151004a2004e1/data/` on game v0.115.0. The recovery log shows the path relative to this folder.
 
-WhatIf v0.8.0 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
+WhatIf v0.8.1 通过 `ModStorage.For("WhatIf")` 完成归档读写和清理。游戏按账号管理位置。在 Windows 游戏 v0.115.0 上查找备份时，可在游戏用户数据中查找 `mod_data/whatif-114151004a2004e1/data/`。恢复日志记录的是相对该目录的路径。
 
 ```text
 <slot>/
@@ -103,7 +103,7 @@ v0.6.0 archives open with an empty bookmark list. The return point is written to
 
 v0.6.0 归档初始书签为空。返回点与当前检查点一起写入 `current.json`。书签列表损坏时会禁用书签编辑，仍可正常回溯。
 
-Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.8.0 comes from the next successful room save.
+Upgrading from v0.5.1 leaves `%LOCALAPPDATA%\WhatIf` untouched. Those checkpoints are not automatically imported or cleaned. To keep using them, finish the run on v0.5.1. On a continued native run, the first checkpoint available in v0.8.1 comes from the next successful room save.
 
 升级后，v0.5.1 在 `%LOCALAPPDATA%\WhatIf` 中的检查点保持原样，不会自动导入或清理。仍需旧节点时，请先用 v0.5.1 完成本局。用新版继续原版存档时，下次房间存档成功后才会出现第一个新检查点。
 
@@ -159,6 +159,7 @@ The installer stops if `mods/WhatIf` already exists. The ZIP includes the manife
 | src/Core/Archive.Cleanup.cs | Old run discovery and cleanup retries / 旧局扫描与清理重试 |
 | src/Core/ActHistory.cs | Saved maps, route validation and layout comparison / 历史地图、路线校验与布局比对 |
 | src/Core/RewindGate.cs | Action and combat readiness, cancellation and timeout / 动作和战斗状态检查、取消与超时 |
+| src/CombatInterrupt.cs | Cancel pending combat waits and ignore old hand callbacks / 取消旧战斗的计时等待并忽略旧手牌回调 |
 | src/Core/Consensus.cs | Per-request acknowledgement ledger / 分阶段确认 |
 | src/Session.cs | Authority, votes, native save packets and barriers / 权限、投票、存档传输、同步屏障 |
 | src/Reload.cs | Solo load, multiplayer session preservation, shared verification and recovery / 单人读档、多人连接保持、共用校验和恢复 |
@@ -182,7 +183,8 @@ In multiplayer, the transfer sends a native SerializableRun inside a custom mess
 - [ ] Solo and multiplayer, go from Act 3 to Act 1 during combat. Check the target, map, music, rewards and next fight. 单人及多人从第三章战斗回到第一章，核对落点、地图、音乐、奖励和下一场战斗。
 - [ ] Decline a cross-act request. Then accept, continue from the menu and enter the next act again. Verify all peers see the new route and the old branch stays hidden. 否决一次跨章申请，再同意回溯、退出续局、重新进入下一章。确认各端路线一致，旧分支不可选。
 - [ ] During a fight, play one card. Rewind to an earlier room or the current entry. Check HP, cards, enemy actions and the next turn. Verify that the discarded turn generated no extra checkpoint. 战斗中出一张牌，回到上一节点或本房间入口。核对血量、卡牌、敌人动作及下一回合，确认被放弃的回合没有新增检查点。
-- [ ] Request during enemy actions, a shop, an event and a reward. Cancel during preparation and check that input returns. 在敌人行动、商店、事件、奖励阶段发起回溯，准备期间取消并检查操作恢复。
+- [ ] Rewind during a multi-hit attack, a potion and a card effect, both with and without QuickSL. Check HP after the old animation would have finished and play the first card. 分别在启用和禁用 QuickSL 时，在多段攻击、药水和出牌过程中回溯。等原动画时长过去后核对血量，并打出第一张牌。
+- [ ] Request in a shop, an event and a reward. Cancel during preparation and check that input returns. 在商店、事件、奖励阶段申请回溯，准备期间取消并检查操作恢复。
 - [ ] With two players, decline during combat and resume. Then accept while one player is resolving an effect. Verify both players reach the target and no old damage carries over. 双人战斗中先否决并继续游戏，再在一人结算效果时全票同意。核对双方落点，确认旧伤害没有继续结算。
 - [ ] Solo A → B → C. Cancel once, rewind C → A, play another room, exit and continue. Check the branch, HP, rewards and inputs. 单人经过三个节点，先取消一次，再从 C 回到 A。打完下一间后退出续局，核对分支、血量、奖励和输入。
 - [ ] Switch modes and start new runs in both directions. Verify that only the matching archive gets cleaned. 分别切换到另一模式并开新局，核对只清理同模式旧档。

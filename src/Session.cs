@@ -1,6 +1,7 @@
 using Godot;
 using Environment = System.Environment;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
@@ -124,6 +125,22 @@ internal static class Session
             !CombatManager.Instance.IsAboutToLose && NTargetManager.Instance?.IsInSelection != true;
     }
 
+    // WaitForSync also applies received player/RNG data. Only observe its pending task.
+    private static readonly System.Reflection.FieldInfo? syncCompletion =
+        AccessTools.Field(typeof(CombatStateSynchronizer), "_syncCompletionSource");
+
+    internal static bool SyncPending(CombatStateSynchronizer? synchronizer)
+    {
+        if (synchronizer == null || syncCompletion == null)
+            throw new InvalidOperationException("Cannot verify combat synchronization");
+        return syncCompletion.GetValue(synchronizer) switch
+        {
+            null => false,
+            TaskCompletionSource source => !source.Task.IsCompletedSuccessfully,
+            _ => throw new InvalidOperationException("Unsupported combat synchronization state")
+        };
+    }
+
     internal static Readiness ExecutionStatus()
     {
         if (!CanRequestRewind()) return Readiness.Invalid;
@@ -132,15 +149,12 @@ internal static class Session
         bool fighting = combat.IsInProgress;
         return new RoomStatus(
             Saving: SaveManager.Instance.CurrentRunSaveTask is { IsCompleted:false },
-            Queued: !run.ActionQueueSet.IsEmpty,
-            Executing: run.ActionExecutor.IsRunning,
+            Queued: !fighting && !run.ActionQueueSet.IsEmpty,
+            Executing: !fighting && run.ActionExecutor.IsRunning,
             Starting: combat.IsStarting,
             Ending: fighting && combat.IsEnding,
             InCombat: fighting,
-            PlayerTurn: fighting && combat.DebugOnlyGetState()?.CurrentSide == CombatSide.Player,
-            EnemyActing: combat.IsEnemyTurnStarted,
-            EndingTurn: combat.EndingPlayerTurnPhaseOne || combat.EndingPlayerTurnPhaseTwo,
-            ResolvingEffect: fighting && run.DebugOnlyGetState()!.Players.Any(combat.IsExecutingCardOrPotionEffect)
+            Synchronizing: !Saves.Solo && SyncPending(run.CombatStateSynchronizer)
         ).Check();
     }
 
@@ -208,7 +222,6 @@ internal sealed class Rewind
     private readonly RunState origin;
     private readonly int originFloor;
     private readonly int originAct;
-    private readonly RewindGate gate = new();
     private readonly long originStart;
     private readonly int profile;
     private readonly long started = Environment.TickCount64;
@@ -385,9 +398,8 @@ internal sealed class Rewind
         }
         if (stage != Step.Transfer) return;
 
-        // Agreement alone cannot release a peer into teardown. Each peer must also
-        // finish its outstanding actions and build the target without touching the live run.
-        var status = gate.Poll(Session.ExecutionStatus(), sameRoom, failure != null, now, deadline);
+        // Every peer must validate the snapshot before anyone interrupts the old fight.
+        var status = RewindGate.Poll(Session.ExecutionStatus(), sameRoom, failure != null, now, deadline);
         if (status == Readiness.Invalid || (prepared != null && status != Readiness.Ready))
         { Fail("Room changed during preparation / 准备期间房间状态已变化"); return; }
         if (status == Readiness.Waiting) return;

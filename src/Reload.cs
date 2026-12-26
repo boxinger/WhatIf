@@ -41,6 +41,7 @@ internal static class Reload
 {
     private static void StopRun(NGame game, RunManager rm, bool multiplayer)
     {
+        CombatInterrupt.CancelCurrent();
         rm.ActionExecutor.Cancel();
         rm.ActionQueueSet.Reset();
         NRun.Instance?.RunMusicController?.StopMusic();
@@ -82,17 +83,18 @@ internal static class Reload
             var archive = Saves.Current ?? throw new InvalidOperationException("No archive");
             profile = SaveManager.Instance.CurrentProfileId;
             int act = origin.CurrentActIndex, floor = origin.TotalFloor;
-            var gate = new RewindGate();
             var deadline = Environment.TickCount64 + 30000;
             bool cancelled = false;
-            UI.Readying(() => cancelled = true);
+            bool waiting = false;
+            UI.Wait();
             while (true)
             {
+                // Leave the button signal before removing its scene. No idle-turn delay.
                 await game.ToSignal(game.GetTree(), Godot.SceneTree.SignalName.ProcessFrame);
                 bool sameRoom = Saves.Solo && rm.DebugOnlyGetState() == origin &&
                     origin.CurrentActIndex == act && origin.TotalFloor == floor &&
                     Saves.Current == archive && profile == SaveManager.Instance.CurrentProfileId;
-                var status = gate.Poll(Session.ExecutionStatus(), sameRoom, cancelled, Environment.TickCount64, deadline);
+                var status = RewindGate.Poll(Session.ExecutionStatus(), sameRoom, cancelled, Environment.TickCount64, deadline);
                 if (cancelled) return;
                 if (status == Readiness.Invalid)
                 {
@@ -102,8 +104,13 @@ internal static class Reload
                     return;
                 }
                 if (status == Readiness.Ready) break;
+                if (!waiting)
+                {
+                    waiting = true;
+                    UI.Readying(() => cancelled = true);
+                }
             }
-            UI.Wait();
+            if (waiting) UI.Wait();
             var target = Saves.Target(point,kind);
             Saves.Validate(target, origin, Saves.StartTime,kind);
             var state = RunState.FromSerializable(target);
@@ -132,8 +139,8 @@ internal static class Reload
         {
             if (committed) Saves.Switching = false;
             UI.Close();
-            if (expired) UI.Notice(UI.T("Still busy after 30 seconds. Finish the action and try again.",
-                "已等待 30 秒，请完成当前操作后重试。"));
+            if (expired) UI.Notice(UI.T("Rewind preparation timed out. Try again.",
+                "回溯准备超时，请稍后重试。"));
             else if (failed) UI.Notice(committed
                 ? UI.T("Load failed. Check the recovery save before continuing.","读档失败，请先检查恢复存档。")
                 : UI.T("Cannot load this checkpoint. Your run is unchanged.","无法加载该检查点，本局未更改。"));

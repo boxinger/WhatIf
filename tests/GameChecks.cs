@@ -80,6 +80,7 @@ static class GameChecks
                 "retry hook installed on the native summary task");
             Check(methods.Any(m=>m.DeclaringType?.Name=="NPlayerHand" && m.Name=="_UnhandledInput"),
                 "gamepad hand actions guarded during rewind");
+            CombatInterruptChecks.Run(assembly,methods);
             Check(new[]{"SetUpNewSingleplayer","SetUpSavedSingleplayer","SetUpNewMultiplayer","SetUpSavedMultiplayer"}
                 .All(name => methods.Any(m => m.DeclaringType == typeof(MegaCrit.Sts2.Core.Runs.RunManager) && m.Name == name)),
                 "both new and continue hooks installed for each mode");

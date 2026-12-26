@@ -196,7 +196,7 @@ internal static partial class UI
     internal static void Readying(Action? cancel)
     {
         var box = Window(T("Preparing rewind","准备回溯"));
-        LabelOf(box, T("Waiting for actions and saves to finish…","正在等待动作结算和存档写入结束……"));
+        LabelOf(box, T("Checking saves and room state…","正在检查存档和房间状态……"));
         if (!Saves.Solo) LabelOf(box,T("All players must be ready.","需等待所有玩家就绪。"));
         if (cancel != null)
         {
