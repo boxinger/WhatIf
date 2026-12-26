@@ -60,6 +60,7 @@ static class Checks
             Check(errors.Count == 2 && errors.Last() is InvalidDataException, "unknown files are reported");
             Check(next.Index.Run != store.Index.Run, "fresh run independent of seed");
             BookmarkChecks.Run(fixture, snap);
+            RetryChecks.Run(fixture, snap);
             CleanupChecks.Run(fixture, snap);
             ModeChecks.Run(fs, snap);
             RewindGateChecks.Run();

@@ -27,6 +27,10 @@ In combat, finish any pending choices and rewind on your turn. You can leave wit
 Bookmark a saved node and phase with ☆. Open ★ Bookmarks to rename it or restore its route, even in a later act. Return switches back to the last saved position before your most recent switch.
 选择节点和存档阶段后点击 ☆。在 ★ 书签 中可改名，或恢复其他路线，甚至前往曾到达的后续章节。点击「返回上次切换前」可回到上次切换前的存档点。
 
+[h2]Retry after defeat / 战败重试[/h2]
+After a solo defeat, choose [b]Retry from Node[/b] above Main Menu. Pick a saved node or bookmark, then select [b]Load and retry[/b]. The defeat stays in your run history. Daily challenges and abandoned runs are excluded.
+单人战败后，点击主菜单上方的 [b]从节点重试[/b]，选择已保存的节点或书签，再点击 [b]加载并重试[/b]。原有失败战绩会保留。每日挑战和主动放弃的对局不支持重试。
+
 [h2]Solo and multiplayer / 单人与联机[/h2]
 In solo play, confirm to rewind. In multiplayer, the host keeps the checkpoints and starts the vote. Everyone must agree within 30 seconds. A rejection, disconnect or timeout cancels the vote.
 单人游戏中确认即可回溯。联机时由房主保存检查点并发起投票，30 秒内全员同意才能回溯。有人拒绝、掉线或投票超时，申请就会取消。
@@ -36,11 +40,35 @@ In solo play, confirm to rewind. In multiplayer, the host keeps the checkpoints 
 All players need the same version of WhatIf. If you installed it manually, move the old WhatIf folder out of mods before subscribing.
 联机玩家需要安装相同版本的 WhatIf。如果之前手动安装过，请在订阅前把旧的 WhatIf 文件夹移出 mods 目录。
 
-WhatIf v0.7.1 uses ModStorage. You can continue your run, but checkpoints from v0.5.1 stay in the old folder and won't appear in the new version.
-WhatIf v0.7.1 使用 ModStorage。原版存档可以继续，v0.5.1 的检查点保留在旧目录，不会出现在新版回溯地图上。
+WhatIf v0.8.0 uses ModStorage. You can continue your run, but checkpoints from v0.5.1 stay in the old folder and won't appear in the new version.
+WhatIf v0.8.0 使用 ModStorage。原版存档可以继续，v0.5.1 的检查点保留在旧目录，不会出现在新版回溯地图上。
 
 [b]Back up important saves. Rewinding can replace your active save.[/b]
 [b]请先备份重要存档。回溯可能会覆盖当前存档。[/b]
+
+[h2]Why I Made WhatIf / 写在最后[/h2]
+I created WhatIf to make experimentation less costly and defeat a little less discouraging. I hope it gives players more freedom to think, experiment, and discover new ways to climb the Spire.
+我制作 WhatIf 的初衷，是希望降低玩家的试错成本，减轻战败带来的挫败感，让大家能够更加自由地思考、尝试与探索尖塔中的各种可能。
+
+Sometimes, we pass up a risky but potentially rewarding choice simply because we're afraid of losing a good run. Yet if we never take that chance, we may never discover that it was the better path all along.
+有时，我们仅仅因为害怕葬送一局来之不易的好局，便放弃了那些风险与收益并存的选择。可如果从未尝试过，我们或许永远也不会知道，那才是更好的路。
+
+Removing two cards at the start of a run sounds great. But what if transforming two could lead to something even better?
+开局删二固然不错，但说不定变二更好呢？
+
+Picking a rare card from the Hefty Tablet is tempting. But… [b]What if[/b] you started with the Stone Humidifier instead?
+开局拿沉重石板选张金卡固然诱人，但……[b]What if[/b] 石炉加湿器开呢？
+
+I hope that whenever you find yourself wondering [i]“What if I had chosen differently?”[/i], you'll have the opportunity to find out for yourself.
+我希望，每当你心中浮现出「如果当时我做出了另一个选择呢？」这个念头时，你都有机会亲自去寻找答案。
+
+[b]Climb boldly, Spire Slayers.[/b]
+[b]For every path worth taking was once a road unknown.[/b]
+
+[b]勇敢地去开拓尖塔的道路吧，屠戮者们。[/b]
+[b]每一条值得踏上的道路，都曾是无人知晓的可能。[/b]
+
+[i]—— boxing[/i]
 
 Developed by boxing. All code was written using AI.
 开发者 boxing，全部代码均使用 AI 编写。

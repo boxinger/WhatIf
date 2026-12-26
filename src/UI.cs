@@ -176,13 +176,14 @@ internal static partial class UI
         "Treasure"=>T("Treasure","宝箱"), "Ancient"=>T("Ancient","先古之民"), _=>T("Unknown","未知")
     };
     private static string Phase(Snapshot s) => s.Phase=="Entry" ? T("Entry","进入节点") : T("After room","完成阶段");
-    internal static string Describe(Snapshot s)
+    internal static string Describe(Snapshot s, bool retry=false)
     {
         var r = RunManager.Instance;
         var time = TimeSpan.FromSeconds(Math.Max(0,r.RunTime-s.Seconds));
         return T($"Act {s.Act+1}  •  Floor {s.Floor}",$"第 {s.Act+1} 章  ·  第 {s.Floor} 层") +
-            $"\n{Room(s.Room)}  ·  {Phase(s)}\n" + T($"Rewind ~{(int)time.TotalMinutes}m {time.Seconds}s",
-            $"约回撤 {(int)time.TotalMinutes} 分 {time.Seconds} 秒");
+            $"\n{Room(s.Room)}  ·  {Phase(s)}\n" + (retry ? T("Saved at ","存档时间 ") +
+            TimeSpan.FromSeconds(s.Seconds).ToString(@"hh\:mm\:ss") :
+            T($"Rewind ~{(int)time.TotalMinutes}m {time.Seconds}s",$"约回撤 {(int)time.TotalMinutes} 分 {time.Seconds} 秒"));
     }
 
     internal static void Notice(string text)
@@ -227,7 +228,9 @@ internal static partial class UI
             status!.Text=T($"{yes} / {total} agreed     {seconds}s",$"{yes} / {total} 已同意     {seconds} 秒");
     }
 
-    private static void OpenMap()
+    private static void OpenMap() => OpenMap(null);
+
+    private static void OpenMap(RetryContext? retry)
     {
         if (Busy || Session.Active != null) return;
         if (Saves.Current == null)
@@ -235,7 +238,8 @@ internal static partial class UI
             Notice(T("No checkpoint recorded for this run yet.","本局尚未记录检查点。"));
             return;
         }
-        if (!Session.CanRequestRewind())
+        if (retry != null && !retry.Available()) return;
+        if (retry == null && !Session.CanRequestRewind())
         {
             Notice(T("Cannot rewind now. Try again after the transition or selection.",
                 "暂时无法回溯，请在场景切换或目标选择结束后重试。"));
@@ -262,20 +266,21 @@ internal static partial class UI
             }
             catch (Exception ex) { Entry.Error(ex); }
         }
-        ShowAct(state, pages, state.CurrentActIndex);
+        ShowAct(state, pages, state.CurrentActIndex, retry);
     }
 
     private sealed record ActPage(ActMap Map, IReadOnlyList<MapCoord> Route, List<Checkpoint> Points);
 
-    private static void ShowAct(RunState state, Dictionary<int,ActPage> pages, int act)
+    private static void ShowAct(RunState state, Dictionary<int,ActPage> pages, int act, RetryContext? retry)
     {
-        if (state != RunManager.Instance.DebugOnlyGetState() || !Session.CanRequestRewind())
+        bool Allowed() => retry?.Available() ?? Session.CanRequestRewind();
+        if (state != RunManager.Instance.DebugOnlyGetState() || !Allowed())
         {
             Close();
             return;
         }
         var archive = Saves.Current ?? throw new InvalidOperationException("Archive unavailable");
-        var box = Window(T("Rewind to Node","节点回溯"),true);
+        var box = Window(retry != null ? RetryTitle : T("Rewind to Node","节点回溯"),true);
         selecting = true;
         escape = Close;
         var tabs = Add(box,new HBoxContainer());
@@ -286,22 +291,22 @@ internal static partial class UI
             var name = T($"Act {index+1}",$"第 {index+1} 章") + (current ? T("  ·  Current","  ·  当前") : "");
             var tab = Btn(tabs,name,() =>
             {
-                if (index != act) ShowAct(state,pages,index);
+                if (index != act) ShowAct(state,pages,index,retry);
             },index==act);
             tab.Disabled = !pages.ContainsKey(index);
             if (tab.Disabled) tab.TooltipText = T("No available checkpoints","暂无可用检查点");
             else if (index==act) tab.AddThemeColorOverride("font_color",Mint);
         }
-        Btn(tabs,T("★ Bookmarks","★ 书签"),()=>ShowAct(state,pages,-1),act<0);
+        Btn(tabs,T("★ Bookmarks","★ 书签"),()=>ShowAct(state,pages,-1,retry),act<0);
         bool Current() => archive == Saves.Current && state == RunManager.Instance.DebugOnlyGetState()
-            && Saves.CanManage && Session.Active == null && Session.CanRequestRewind();
+            && Saves.CanManage && Session.Active == null && Allowed();
         IReadOnlyList<Bookmark>? marks = null;
         try { marks = archive.Bookmarks(); }
         catch (Exception e) { Entry.Error(e); }
         if (act < 0)
         {
-            ShowBookmarks(box,archive,marks,Current,()=>ShowAct(state,pages,-1),
-                ()=>ShowAct(state,pages,state.CurrentActIndex));
+            ShowBookmarks(box,archive,marks,Current,()=>ShowAct(state,pages,-1,retry),
+                ()=>ShowAct(state,pages,state.CurrentActIndex,retry),retry);
             return;
         }
         var page = pages[act];
@@ -315,17 +320,19 @@ internal static partial class UI
         var sidebar = Add(body,new VBoxContainer {CustomMinimumSize=new Vector2(296,0)});
         sidebar.AddThemeConstantOverride("separation",9);
         LabelOf(sidebar,T($"ACT {act+1}",$"第 {act+1} 章"),20,Gold);
-        LabelOf(sidebar,T("Mint · saved    Gray · unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
+        LabelOf(sidebar,retry != null ? T("Mint · saved    Gray · unavailable","绿色 · 可重试    灰色 · 不可选") :
+            T("Mint · saved    Gray · unavailable","绿色 · 可回溯    灰色 · 不可选"),16,Mint);
         LabelOf(sidebar,T("Gold ring · here    ★ · bookmark","金环 · 当前位置    ★ · 书签"),16,Gold);
         var detail = LabelOf(sidebar,points.Count==0 ? T("No checkpoints","暂无检查点") :
             T("Select a saved node","请选择已保存的节点"),19);
         var history = Add(sidebar,new OptionButton {CustomMinimumSize=new Vector2(0,42),Disabled=true});
-        LabelOf(sidebar,T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),16,Gold);
+        LabelOf(sidebar,retry != null ? RetryWarning : T("Unsaved progress will be lost.","回溯后将放弃未保存的进度。"),16,Gold);
         Checkpoint? selection = null;
         List<Checkpoint> group = new();
         var stars = new Dictionary<MapCoord,Label>();
         var marked = (marks ?? Array.Empty<Bookmark>()).Select(b=>b.CheckpointId).ToHashSet();
         var toggle = Btn(sidebar,T("☆ Bookmark","☆ 添加书签"),null);
+        toggle.Visible = retry == null;
         toggle.Disabled = true;
         void ToggleBookmark()
         {
@@ -333,7 +340,7 @@ internal static partial class UI
             var existing = marks.FirstOrDefault(b => b.CheckpointId == selection.Id);
             if (existing != null)
             {
-                EditMark(archive,existing,Current,()=>ShowAct(state,pages,act));
+                EditMark(archive,existing,Current,()=>ShowAct(state,pages,act,retry));
                 return;
             }
             var s = selection.Meta;
@@ -345,11 +352,14 @@ internal static partial class UI
             stars[new MapCoord(s.Col,s.Row)].Show();
             Choose(group.IndexOf(selection));
         }
-        var confirm = Btn(sidebar,Saves.Solo ? T("Rewind here","确认回溯") : T("Request rewind","确认并发起投票"),() =>
+        var confirm = Btn(sidebar,retry != null ? T("Load and retry","加载并重试") :
+            Saves.Solo ? T("Rewind here","确认回溯") : T("Request rewind","确认并发起投票"),() =>
         {
             if (selection == null) return;
+            if (!Current()) { Close(); return; }
             Close();
-            Session.Request(selection);
+            if (retry != null) _ = Reload.RetrySolo(retry,selection,RestoreKind.Rewind);
+            else Session.Request(selection);
         },true);
         confirm.Disabled = true;
         OnPress(toggle,ToggleBookmark);
@@ -358,7 +368,7 @@ internal static partial class UI
         void Choose(int index)
         {
             selection = group[index];
-            detail.Text = Describe(selection.Meta);
+            detail.Text = Describe(selection.Meta,retry != null);
             toggle.Disabled = marks == null;
             toggle.Text = marks == null ? T("Bookmarks unavailable","书签不可用") :
                 marked.Contains(selection.Id) ? T("★ Edit bookmark","★ 编辑书签") : T("☆ Bookmark","☆ 添加书签");

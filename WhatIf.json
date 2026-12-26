@@ -3,7 +3,7 @@
   "name": "WhatIf",
   "author": "boxing",
   "description": "Bookmark checkpoints and switch routes in solo or by unanimous vote. 标记节点，单人恢复或联机全票切换路线。",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "has_dll": true,
   "has_pck": false,
   "min_game_version": "0.115.0",

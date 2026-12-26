@@ -20,7 +20,7 @@ internal static partial class UI
     }
 
     private static void ShowBookmarks(VBoxContainer box, Archive archive, IReadOnlyList<Bookmark>? marks,
-        Func<bool> current, Action refresh, Action back)
+        Func<bool> current, Action refresh, Action back, RetryContext? retry)
     {
         var active = archive.Branch(Entry.Error).Select(p=>p.Id).ToHashSet();
         var scroll = Add(box,new ScrollContainer { CustomMinimumSize=new Vector2(900,360),
@@ -49,33 +49,35 @@ internal static partial class UI
             var line = point == null ? T("Save missing or incompatible","存档丢失、损坏或不兼容") :
                 Location(point.Meta) + "  ·  " + (active.Contains(id) ? T("Active route","当前路线") : T("Other route","历史分支"));
             LabelOf(info,line,16).HorizontalAlignment = HorizontalAlignment.Left;
-            if (mark != null) Btn(row,T("Edit","编辑"),()=>EditMark(archive,mark,current,refresh));
-            var restore = Btn(row,T("Restore","恢复"),() =>
+            if (mark != null && retry == null) Btn(row,T("Edit","编辑"),()=>EditMark(archive,mark,current,refresh));
+            var restore = Btn(row,retry != null ? T("Retry","重试") : T("Restore","恢复"),() =>
             {
                 if (!current() || point == null) { Close(); return; }
-                var confirm = Window(T("Confirm restore","确认恢复"));
+                var confirm = Window(retry != null ? RetryTitle : T("Confirm restore","确认恢复"));
                 selecting = true;
-                LabelOf(confirm,RestoreDescription(point,kind));
-                LabelOf(confirm,T("Unsaved progress will be lost.","将放弃未保存的进度。"),17,Gold);
+                LabelOf(confirm,retry != null ? title + "\n" + Location(point.Meta) : RestoreDescription(point,kind));
+                LabelOf(confirm,retry != null ? RetryWarning : T("Unsaved progress will be lost.","将放弃未保存的进度。"),17,Gold);
                 var buttons = Add(confirm,new HBoxContainer());
                 escape = refresh;
                 Btn(buttons,T("Cancel","取消"),refresh).GrabFocus();
-                Btn(buttons,Saves.Solo ? T("Restore","恢复") : T("Start vote","发起投票"),() =>
+                Btn(buttons,retry != null ? T("Load and retry","加载并重试") :
+                    Saves.Solo ? T("Restore","恢复") : T("Start vote","发起投票"),() =>
                 {
                     if (!current()) { Close(); return; }
                     Close();
-                    Session.Request(point,kind);
+                    if (retry != null) _ = Reload.RetrySolo(retry,point,kind);
+                    else Session.Request(point,kind);
                 },true);
             },true);
             restore.Disabled = point == null;
             Add(list,new HSeparator());
         }
 
-        if (archive.Index.ReturnPoint is Guid id) Item(id,null);
+        if (retry == null && archive.Index.ReturnPoint is Guid id) Item(id,null);
         if (marks == null)
             LabelOf(list,T("Could not read bookmarks. Your saves are unchanged.","书签列表无法读取，存档未改动。"),18,Gold);
         else if (marks.Count == 0)
-            LabelOf(list,T("Choose a saved node and phase, then click ☆ Bookmark.",
+            LabelOf(list,retry != null ? T("No saved bookmarks.","暂无书签。") : T("Choose a saved node and phase, then click ☆ Bookmark.",
                 "在地图上选择节点与阶段，再点击 ☆ 添加书签。"),18,Mint);
         else foreach (var mark in marks.Reverse()) Item(mark.CheckpointId,mark);
         escape = back;

@@ -11,8 +11,20 @@ namespace WhatIf;
 internal record Snapshot(string Identity, int Schema, string Version, int Act, int Floor,
     int Col, int Row, string Room, string Phase, long Seconds, long SavedAt);
 
-internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest);
-internal record RunIndex(Guid Run, string Identity, Guid? Head, Guid? ReturnPoint = null);
+internal record Checkpoint(Guid Id, Guid? Parent, Snapshot Meta, string Digest, long? RetryStart = null);
+internal record RunIndex(Guid Run, string Identity, Guid? Head, Guid? ReturnPoint = null, long? RetryStart = null)
+{
+    // A retry shares the archive, but each native attempt owns a different history file.
+    // Existing checkpoints retain the identity and unmodified bytes of their original attempt.
+    internal string ActiveIdentity => IdentityAt(RetryStart);
+    internal string IdentityAt(long? start)
+    {
+        if (start == null) return Identity;
+        int separator = Identity.IndexOf('|');
+        if (separator <= 0 || start <= 0) throw new InvalidDataException("Invalid retry identity");
+        return start.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + Identity[separator..];
+    }
+}
 
 internal sealed partial class Archive
 {
@@ -26,6 +38,7 @@ internal sealed partial class Archive
         Convert.ToHexString(SHA256.HashData(id.ToByteArray()))[..KeyLength].ToLowerInvariant();
     private readonly ModStorage storage;
     private readonly string slot;
+    internal bool OwnsSlot(string current) => slot == current;
     private string Pointer => slot + "/current.json";
     private readonly string prefix;
     private string FileFor(Guid id, string ext) => prefix + Key(id) + ext;
@@ -57,7 +70,7 @@ internal sealed partial class Archive
             try { old = JsonSerializer.Deserialize<RunIndex>(Require(Pointer)); }
             catch (JsonException ex) { warn(ex); }
         }
-        if (old?.Identity != identity) old = null;
+        if (old?.ActiveIdentity != identity) old = null;
         Index = old ?? new(Guid.NewGuid(), identity, null);
         prefix = $"{slot}/{Key(Index.Run)}-";
         if (old != null)
@@ -89,10 +102,10 @@ internal sealed partial class Archive
 
     public Checkpoint Append(Snapshot meta, byte[] data)
     {
-        if (meta.Identity != Index.Identity || data.Length is 0 or > MaxSize)
+        if (meta.Identity != Index.ActiveIdentity || data.Length is 0 or > MaxSize)
             throw new InvalidDataException("Invalid run or payload");
         VerifyOwner();
-        var point = new Checkpoint(Guid.NewGuid(), Index.Head, meta, Convert.ToHexString(SHA256.HashData(data)));
+        var point = new Checkpoint(Guid.NewGuid(), Index.Head, meta, Convert.ToHexString(SHA256.HashData(data)), Index.RetryStart);
         // Full GUIDs stay in the index and metadata. Never overwrite a short key.
         if (storage.Exists(FileFor(point.Id, ".snapshot")) || storage.Exists(FileFor(point.Id, ".json")))
             throw new IOException("Checkpoint key collision");
@@ -108,7 +121,7 @@ internal sealed partial class Archive
     private Checkpoint Get(Guid id)
     {
         var p = JsonSerializer.Deserialize<Checkpoint>(Require(FileFor(id, ".json")));
-        if (p?.Id != id || p.Meta?.Identity != Index.Identity) throw new InvalidDataException("Bad checkpoint");
+        if (p?.Id != id || p.Meta?.Identity != Index.IdentityAt(p.RetryStart)) throw new InvalidDataException("Bad checkpoint");
         return p;
     }
 
@@ -158,6 +171,23 @@ internal sealed partial class Archive
 
     public void Select(Checkpoint point) =>
         CommitRestore(point, RestoreKind.Rewind, FindOrigin(p => Read(p)));
+
+    internal Action BeginRetry(Checkpoint point, RestoreKind kind, long start)
+    {
+        var before = Index;
+        if (kind is not (RestoreKind.Rewind or RestoreKind.Bookmark) || start <= before.RetryStart ||
+            before.IdentityAt(start) == before.Identity)
+            throw new InvalidDataException("Invalid retry target");
+        ReadTarget(point,kind);
+        var next = before with { Head = point.Id, ReturnPoint = null, RetryStart = start };
+        Publish(next);
+        return () =>
+        {
+            if (Index != next) throw new InvalidOperationException("Retry advanced");
+            VerifyCurrent();
+            Publish(before);
+        };
+    }
 
     public string Backup(byte[] data)
     {

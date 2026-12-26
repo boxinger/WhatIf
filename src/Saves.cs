@@ -89,13 +89,15 @@ internal static class Saves
         }
     }
 
-    private static Archive Open(string identity, bool isNew)
+    internal static string CurrentSlot()
     {
         // Solo's network ID is always 1. Use the platform account that owns the native profile.
         var owner = Solo ? PlatformUtil.GetLocalPlayerId(PlatformUtil.PrimaryPlatform) : RunManager.Instance.NetService.NetId;
-        var slot = Archive.Slot(Solo, owner, SaveManager.Instance.CurrentProfileId);
-        return new Archive(ModStorage.For(Entry.DisplayName), slot, identity, isNew, Entry.Error, isNew ? Pending[0] : null);
+        return Archive.Slot(Solo, owner, SaveManager.Instance.CurrentProfileId);
     }
+
+    private static Archive Open(string identity, bool isNew) =>
+        new(ModStorage.For(Entry.DisplayName), CurrentSlot(), identity, isNew, Entry.Error, isNew ? Pending[0] : null);
 
     [HarmonyPatch(typeof(NGame), "StartRun")]
     private static class Enter
@@ -148,9 +150,11 @@ internal static class Saves
         if (cp.Meta.Version != Version || cp.Meta.Schema != save.SchemaVersion ||
             cp.Meta.Phase != (save.PreFinishedRoom == null ? "Entry" : "After") ||
             save.SchemaVersion != SaveManager.Instance.GetLatestSchemaVersion<SerializableRun>()
-            || Identity(save) != Current.Index.Identity || save.CurrentActIndex != cp.Meta.Act ||
+            || Identity(save) != cp.Meta.Identity || save.CurrentActIndex != cp.Meta.Act ||
             pos.col != cp.Meta.Col || pos.row != cp.Meta.Row)
             throw new InvalidDataException("Incompatible target");
+        // Only rebase a verified, freshly decoded copy. Never edit archived native saves.
+        if (Current.Index.RetryStart is long start) save.StartTime = start;
         return save;
     }
 

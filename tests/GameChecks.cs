@@ -75,6 +75,9 @@ static class GameChecks
             var methods = patches.GetPatchedMethods().ToArray();
             foreach (var method in methods) Console.WriteLine($"  {method.DeclaringType!.Name}.{method.Name}");
             Check(methods.Length >= 13,"Harmony targets patched on the bundled CLR");
+            Check(methods.Any(m=>m.DeclaringType?.Name=="NGameOverScreen" && m.Name=="AnimateRunSummary" &&
+                m is MethodInfo { ReturnType:var result } && result==typeof(System.Threading.Tasks.Task)),
+                "retry hook installed on the native summary task");
             Check(methods.Any(m=>m.DeclaringType?.Name=="NPlayerHand" && m.Name=="_UnhandledInput"),
                 "gamepad hand actions guarded during rewind");
             Check(new[]{"SetUpNewSingleplayer","SetUpSavedSingleplayer","SetUpNewMultiplayer","SetUpSavedMultiplayer"}
@@ -83,6 +86,19 @@ static class GameChecks
         }
         finally { patches.UnpatchAll(patches.Id); }
         Check(!patches.GetPatchedMethods().Any(), "test patches removed");
+
+        var retryRect = AccessTools.Method(assembly.GetType("WhatIf.UI",true)!,"RetryRect")
+            .CreateDelegate<Func<Godot.Rect2,Godot.Rect2>>();
+        foreach (var (width,height) in new[]{(1280,720),(1920,1080),(2560,1080)})
+        foreach (var offset in new[]{-130,-2})
+        {
+            var menu = new Godot.Rect2(width/2 + offset,height-171,260,58);
+            var retry = retryRect(menu);
+            Check(retry.Size == menu.Size && retry.GetCenter().X == menu.GetCenter().X &&
+                retry.End.Y == menu.Position.Y - 16 &&
+                retry.Position.Y > 100 && retry.Position.X >= 0 && retry.End.X <= width,
+                $"retry matches Main Menu size and alignment at {width}x{height}, offset {offset}");
+        }
 
         var saves = assembly.GetType("WhatIf.Saves",true)!;
         var slot = AccessTools.Method(saves,"MatchesSlot").CreateDelegate<Func<NetGameType?,bool,bool>>();
@@ -175,6 +191,17 @@ static class GameChecks
                     }
                     Check(Decode(m.ReadFile(solo)!).VisitedMapCoords.Count==2 && m.ReadFile(mp)==json,
                         "restoring solo backup leaves hosted save intact");
+                    var attempt = Decode(singleJson!);
+                    attempt.RunTime = 234;
+                    long retryStart = WhatIf.Retry.Prepare(attempt,70000,new[]{"70000.run"});
+                    store.SaveRun(attempt,false).GetAwaiter().GetResult();
+                    var retried = Decode(m.ReadFile(solo)!);
+                    Check(retryStart==70001 && retried.StartTime==retryStart && retried.SaveTime==retryStart &&
+                        retried.RunTime==234 && retried.SerializableRng.Seed=="SOLO" && retried.Players.Single().NetId==1 &&
+                        retried.VisitedMapCoords.SequenceEqual(individual.VisitedMapCoords) &&
+                        Decode(singleJson!).StartTime==67890 && m.ReadFile(mp)==json,
+                        "native retry round trip keeps route, seed, elapsed time, player and original checkpoint");
+                    store.SaveRun(Decode(recovery!),false).GetAwaiter().GetResult();
                     var priorCount = completed;
                     m.ShouldFailWrites = true;
                     bool failed=false;

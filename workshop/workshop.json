@@ -1,7 +1,7 @@
 {
   "title": "WhatIf",
   "visibility": "public",
-  "changeNote": "WhatIf v0.7.1 — Added room icons to the rewind map and fixed their size and alignment / 回溯地图新增房间图标，修正图标大小和位置",
+  "changeNote": "WhatIf v0.8.0 — Retry from a saved node or bookmark after a solo defeat. The original loss stays in run history. / 单人战败后可从已保存的节点或书签重试，原有失败战绩保留。",
   "tags": [
     "Utility",
     "QoL",

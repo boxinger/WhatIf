@@ -140,6 +140,73 @@ internal static class Reload
         }
     }
 
+    // The native loss has already been settled and its active save removed.
+    // Never run the live rewind's backup/restore or wait for the dead player's turn.
+    internal static async Task RetrySolo(RetryContext context, Checkpoint point, RestoreKind kind)
+    {
+        if (Saves.Switching) return;
+        Action? rollback = null;
+        bool failed = false;
+        try
+        {
+            UI.LoadingRetry();
+            var game = NGame.Instance ?? throw new InvalidOperationException("Scene unavailable");
+            var rm = RunManager.Instance;
+            var manager = SaveManager.Instance;
+            // Leave the UI signal handler before removing the game-over screen.
+            await game.ToSignal(game.GetTree(), Godot.SceneTree.SignalName.ProcessFrame);
+            if (!context.Available()) throw new InvalidOperationException("Defeat screen expired");
+            var target = Saves.ReadSnapshot(point,kind);
+            Saves.Validate(target,context.State,Saves.StartTime,kind);
+            long start = Retry.Prepare(target,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),manager.GetAllRunHistoryNames());
+            var state = RunState.FromSerializable(target);
+            if (!context.Available() || manager.HasRunSave)
+                throw new InvalidOperationException("Cannot replace an active save");
+
+            // Bind Continue to the new identity before native setup persists it.
+            rollback = context.Archive.BeginRetry(point,kind,start);
+            Saves.Switching = true;
+            context.Dismiss();
+            StopRun(game,rm,false);
+            rm.CleanUp(true);
+            await rm.SetUpSavedSingleplayer(state,target);
+            await game.LoadRun(state,target.PreFinishedRoom);
+            Verify(state,target);
+            if (!Saves.Solo || Saves.Current != context.Archive || !context.Archive.OwnsSlot(Saves.CurrentSlot()) ||
+                context.Archive.Index.ActiveIdentity != Saves.Identity(target) || rm.HasRunEnded)
+                throw new InvalidOperationException("Retry session changed");
+            Entry.Info($"Started single-player retry at {point.Meta.Act+1}/{point.Meta.Floor}");
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            Entry.Error(ex);
+            if (rollback != null)
+            {
+                await Recover(null,null,context.Profile);
+                // Setup may already have written a playable Continue save. Keep its matching
+                // pointer in that case, and never delete or overwrite a native save here.
+                var manager = SaveManager.Instance;
+                if (manager.CurrentProfileId == context.Profile && manager.CurrentRunSaveTask is not { IsCompleted:false }
+                    && !manager.HasRunSave && context.Archive == Saves.Current)
+                {
+                    try { rollback(); }
+                    catch (Exception error) { Entry.Error(error); }
+                }
+            }
+        }
+        finally
+        {
+            if (rollback != null) Saves.Switching = false;
+            UI.Close();
+            if (failed) UI.Notice(rollback != null
+                ? UI.T("Retry failed. Check whether Continue is available in the main menu.",
+                    "重试加载失败，请检查主菜单是否可以继续游戏。")
+                : UI.T("Cannot retry from this save. The run was not changed.",
+                    "无法从此存档重试，对局未更改。"));
+        }
+    }
+
     private sealed class Listener : ILoadRunLobbyListener
     {
         public Task<bool> ShouldAllowRunToBegin() => Task.FromResult(false);
@@ -211,7 +278,7 @@ internal static class Reload
         {
             var manager = SaveManager.Instance;
             if (manager.CurrentRunSaveTask is Task pending) await pending;
-            if (manager.CurrentProfileId != profile || RunManager.Instance.IsInProgress || Saves.Current?.Index.Identity != Saves.Identity(backup))
+            if (manager.CurrentProfileId != profile || RunManager.Instance.IsInProgress || Saves.Current?.Index.ActiveIdentity != Saves.Identity(backup))
                 throw new InvalidOperationException("Recovery guard: run changed");
             if ((net != null) != hostId.HasValue) throw new InvalidOperationException("Recovery slot mismatch");
             var active = hostId.HasValue ? manager.LoadAndCanonicalizeMultiplayerRunSave(hostId.Value) : manager.LoadRunSave();
